@@ -80,7 +80,12 @@ function securityHeaders(headers) {
 }
 
 async function fetchStatic(request, env) {
-  const upstream = await env.ASSETS.fetch(request);
+  let upstream = await env.ASSETS.fetch(request);
+  const url = new URL(request.url);
+  const isClientRoute = !/\.[a-z0-9]+$/i.test(url.pathname);
+  if (upstream.status === 404 && isClientRoute) {
+    upstream = await env.ASSETS.fetch(new Request(new URL("/index.html", url), request));
+  }
   return new Response(upstream.body, {
     status: upstream.status,
     statusText: upstream.statusText,
