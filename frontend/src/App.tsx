@@ -90,15 +90,22 @@ function CatalogBootstrap() {
     };
 
     const loadCatalog = async () => {
-      const [categoryResult, productResult, storefrontResult] = await Promise.allSettled([
+      // Keep the store profile request independent from the critical catalog.
+      // A slow banners/settings endpoint must never hold categories and products
+      // behind the same Promise.allSettled barrier.
+      const storefrontTask = requestJson<{
+        settings?: Array<{ key: string; value: any }>;
+        shipping_methods?: any[];
+        pages?: any[];
+        banners?: any[];
+      }>("/api/v1/storefront").then(
+        value => ({ ok: true as const, value }),
+        error => ({ ok: false as const, error }),
+      );
+
+      const [categoryResult, productResult] = await Promise.allSettled([
         requestJson<any[]>("/api/v1/categories"),
         requestJson<{ data?: any[] }>("/api/v1/products?per_page=60"),
-        requestJson<{
-          settings?: Array<{ key: string; value: any }>;
-          shipping_methods?: any[];
-          pages?: any[];
-          banners?: any[];
-        }>("/api/v1/storefront"),
       ]);
 
       if (!active) return;
@@ -160,15 +167,6 @@ function CatalogBootstrap() {
         setRemoteCatalog(nextProducts, nextCategories);
       }
 
-      if (storefrontResult.status === "fulfilled") {
-        const storefront = storefrontResult.value;
-        const homepage = storefront.settings?.find((setting) => setting.key === "homepage_sections")?.value;
-        const settings = Object.fromEntries((storefront.settings || []).map((setting) => [setting.key, setting.value]));
-        setRemoteHomepageSections(Array.isArray(homepage) ? homepage : []);
-        setRemoteStorefront(settings, storefront.shipping_methods || [], storefront.banners || []);
-        setRemoteContentPages(storefront.pages || []);
-      }
-
       if (!categoryRows && !productPayload) {
         const errors = [categoryResult, productResult]
           .filter((result) => result.status === "rejected")
@@ -179,9 +177,17 @@ function CatalogBootstrap() {
         return;
       }
 
-      // Storefront settings are optional for first paint; their failure must
-      // not hide a successfully loaded catalog or the original homepage UI.
+      // Catalog readiness is independent of optional storefront settings.
       setStatus("ready");
+
+      const storefrontResult = await storefrontTask;
+      if (!active || !storefrontResult.ok) return;
+      const storefront = storefrontResult.value;
+      const homepage = storefront.settings?.find((setting) => setting.key === "homepage_sections")?.value;
+      const settings = Object.fromEntries((storefront.settings || []).map((setting) => [setting.key, setting.value]));
+      setRemoteHomepageSections(Array.isArray(homepage) ? homepage : []);
+      setRemoteStorefront(settings, storefront.shipping_methods || [], storefront.banners || []);
+      setRemoteContentPages(storefront.pages || []);
     };
 
     void loadCatalog().catch((error) => {
