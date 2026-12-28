@@ -7,6 +7,11 @@ const SESSION_COOKIE = "pcf_session";
 const CSRF_COOKIE = "XSRF-TOKEN";
 const SESSION_DAYS = 7;
 
+// First-owner bootstrap is restricted to this exact Cloudflare Access app and identity.
+// These values are public identifiers, not credentials; Access performs the authentication.
+const OWNER_SETUP_ACCESS_AUD = "c9e141584823ae841df23be822164c730dbab683d0f5ec37b02c7c07660b4a26";
+const OWNER_SETUP_EMAIL = "mmqb2002@gmail.com";
+
 function json(data, status = 200, headers = {}) {
   const h = new Headers(headers);
   h.set("Content-Type", "application/json; charset=utf-8");
@@ -638,43 +643,95 @@ async function customerDataRoutes(request, env, path, url) {
 }
 
 
-async function adminExtraRoutes(request, env, path, url) {
+async function adminExtraRoutes(request, env, path, url, ctx) {
   const method=request.method;
   if (path === "/admin/bootstrap" && method === "POST") {
-    if (!env.BOOTSTRAP_TOKEN) return json({ message: "راه‌اندازی اولیه مدیر روی این Worker پیکربندی نشده است." }, 503);
-    if (!await csrf(request, env)) return json({ message: "درخواست از نظر CSRF معتبر نیست." }, 419);
-    const supplied = request.headers.get("X-Admin-Bootstrap-Token") || "";
-    const expectedHash = await sha256(env.BOOTSTRAP_TOKEN);
-    const suppliedHash = await sha256(supplied);
-    if (expectedHash.length !== suppliedHash.length) return json({ message: "توکن راه‌اندازی معتبر نیست." }, 403);
-    let mismatch = 0;
-    for (let i=0;i<expectedHash.length;i++) mismatch |= expectedHash.charCodeAt(i) ^ suppliedHash.charCodeAt(i);
-    if (mismatch !== 0) return json({ message: "توکن راه‌اندازی معتبر نیست." }, 403);
-
-    const marker = await env.DB.prepare("SELECT value_json FROM store_settings WHERE key='admin_bootstrap_used'").first();
-    const admins = await env.DB.prepare("SELECT COUNT(*) AS total FROM users u JOIN role_user ru ON ru.user_id=u.id JOIN roles r ON r.id=ru.role_id WHERE r.slug='super-admin' AND u.deleted_at IS NULL").first();
-    if (marker || Number(admins?.total || 0) > 0) return json({ message: "راه‌اندازی مدیر اولیه قبلاً انجام شده است." }, 409);
+    // This route is protected by the PC FASTER Preview Owner Setup Access app.
+    // The API is called directly on its own hostname so Cloudflare can populate ctx.access.
+    if (!ctx?.access || ctx.access.aud !== OWNER_SETUP_ACCESS_AUD) {
+      return json({ message: "برای راه‌اندازی مالک، ابتدا با ایمیل مالک از Cloudflare Access وارد شوید." }, 403);
+    }
+    let identity;
+    try { identity = await ctx.access.getIdentity(); }
+    catch { return json({ message: "هویت Cloudflare Access قابل تأیید نیست." }, 403); }
+    const authenticatedEmail = String(identity?.email || "").trim().toLowerCase();
+    if (authenticatedEmail !== OWNER_SETUP_EMAIL) {
+      return json({ message: "این حساب اجازه راه‌اندازی مالک PC FASTER را ندارد." }, 403);
+    }
+    if (!await csrf(request, env)) return json({ message: "درخواست از نظر CSRF معتبر نیست. صفحه را تازه‌سازی کنید." }, 419);
 
     const data = await bodyJson(request);
     const name = String(data.name || "").trim();
     const email = String(data.email || "").trim().toLowerCase();
     const password = String(data.password || "");
-    if (name.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 16 || password.length > 200) {
-      return json({ message: "نام، ایمیل معتبر و رمز عبور حداقل ۱۶ کاراکتری الزامی است." }, 422);
+    if (name.length < 2 || email !== authenticatedEmail || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || password.length < 16 || password.length > 200) {
+      return json({ message: "نام معتبر، ایمیل حساب احراز هویت‌شده مالک و رمز عبور حداقل ۱۶ کاراکتری الزامی است." }, 422);
     }
-    const exists = await env.DB.prepare("SELECT id FROM users WHERE email=? COLLATE NOCASE").bind(email).first();
-    if (exists) return json({ message: "این ایمیل از قبل در دیتابیس وجود دارد؛ حساب موجود به‌صورت خودکار ارتقا داده نمی‌شود." }, 409);
 
-    const salt = randomToken(16), iterations = 150000;
+    const role = await env.DB.prepare("SELECT id FROM roles WHERE slug='super-admin' LIMIT 1").first();
+    if (!role) return json({ message: "نقش Super Admin در دیتابیس وجود ندارد. ابتدا مهاجرت‌های دیتابیس را بررسی کنید." }, 500);
+
+    const salt = randomToken(16), iterations = 210000;
     const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
     const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: Uint8Array.from(salt.match(/.{2}/g), x => parseInt(x,16)), iterations, hash: "SHA-256" }, key, 256);
     const hash = Array.from(new Uint8Array(bits), b => b.toString(16).padStart(2,"0")).join("");
-    const inserted = await env.DB.prepare("INSERT INTO users(name,email,password_hash,is_active) VALUES(?,?,?,1)").bind(name,email,"pbkdf2$"+iterations+"$"+salt+"$"+hash).run();
-    const userId = Number(inserted.meta.last_row_id);
-    await env.DB.prepare("INSERT INTO role_user(role_id,user_id) SELECT id,? FROM roles WHERE slug='super-admin'").bind(userId).run();
-    await env.DB.prepare("INSERT INTO store_settings(key,value_json,is_public) VALUES('admin_bootstrap_used','true',0)").run();
-    await audit(env,userId,"admin.bootstrap_completed","user",userId,request,null,{email});
-    return json({ success:true, user:{id:userId,name,email,role:"super-admin"}, message:"مدیر اصلی ایجاد شد. توکن راه‌اندازی اکنون برای همیشه غیرفعال است." },201);
+    const passwordHash = "pbkdf2$" + iterations + "$" + salt + "$" + hash;
+    const claim = "claim:" + randomToken(32);
+
+    // D1 batch is a single transaction. The unique store_settings key is claimed
+    // with one conditional INSERT; concurrent requests cannot both become owner.
+    let results;
+    try {
+      results = await env.DB.batch([
+        env.DB.prepare(
+          "INSERT INTO store_settings(key,value_json,is_public) " +
+          "SELECT 'admin_bootstrap_used',?,0 " +
+          "WHERE NOT EXISTS (SELECT 1 FROM store_settings WHERE key='admin_bootstrap_used') " +
+          "AND NOT EXISTS (SELECT 1 FROM users u JOIN role_user ru ON ru.user_id=u.id JOIN roles r ON r.id=ru.role_id WHERE r.slug='super-admin' AND u.deleted_at IS NULL) " +
+          "AND NOT EXISTS (SELECT 1 FROM users WHERE email=? COLLATE NOCASE) " +
+          "ON CONFLICT(key) DO NOTHING"
+        ).bind(claim,email),
+        env.DB.prepare(
+          "INSERT INTO users(name,email,password_hash,is_active) " +
+          "SELECT ?,?,?,1 WHERE EXISTS (SELECT 1 FROM store_settings WHERE key='admin_bootstrap_used' AND value_json=?)"
+        ).bind(name,email,passwordHash,claim),
+        env.DB.prepare(
+          "INSERT INTO role_user(role_id,user_id) " +
+          "SELECT r.id,u.id FROM roles r JOIN users u ON u.email=? COLLATE NOCASE " +
+          "WHERE r.slug='super-admin' AND EXISTS (SELECT 1 FROM store_settings WHERE key='admin_bootstrap_used' AND value_json=?) " +
+          "ON CONFLICT(role_id,user_id) DO NOTHING"
+        ).bind(email,claim),
+        env.DB.prepare(
+          "UPDATE store_settings SET value_json='true',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') " +
+          "WHERE key='admin_bootstrap_used' AND value_json=? " +
+          "AND EXISTS (SELECT 1 FROM users u JOIN role_user ru ON ru.user_id=u.id JOIN roles r ON r.id=ru.role_id WHERE u.email=? COLLATE NOCASE AND r.slug='super-admin')"
+        ).bind(claim,email)
+      ]);
+    } catch (error) {
+      console.error(JSON.stringify({ service:"pc-faster-store-api", action:"admin.bootstrap", error:String(error) }));
+      const existing = await env.DB.prepare("SELECT id FROM users WHERE email=? COLLATE NOCASE").bind(email).first().catch(()=>null);
+      if (existing) return json({ message: "این ایمیل از قبل در دیتابیس ثبت شده است." }, 409);
+      return json({ message: "ایجاد حساب مالک کامل نشد؛ هیچ اطلاعات ناقصی نباید ثبت شده باشد. دوباره تلاش کنید." }, 500);
+    }
+
+    if (Number(results?.[0]?.meta?.changes || 0) !== 1) {
+      const existing = await env.DB.prepare("SELECT id FROM users WHERE email=? COLLATE NOCASE").bind(email).first();
+      if (existing) return json({ message: "این ایمیل از قبل در دیتابیس ثبت شده است." }, 409);
+      return json({ message: "راه‌اندازی مالک قبلاً انجام شده یا درخواست دیگری زودتر آن را ثبت کرده است." }, 409);
+    }
+
+    const created = await env.DB.prepare("SELECT id,name,email FROM users WHERE email=? COLLATE NOCASE LIMIT 1").bind(email).first();
+    if (!created || Number(results?.[2]?.meta?.changes || 0) !== 1 || Number(results?.[3]?.meta?.changes || 0) !== 1) {
+      console.error(JSON.stringify({ service:"pc-faster-store-api", action:"admin.bootstrap", reason:"atomic_batch_invariant_failed" }));
+      return json({ message: "ثبت نقش Super Admin کامل نشد. برای جلوگیری از دسترسی ناقص، ورود را انجام ندهید و با پشتیبانی فنی تماس بگیرید." }, 500);
+    }
+
+    await audit(env,Number(created.id),"admin.bootstrap_completed","user",Number(created.id),request,null,{email});
+    return json({
+      success:true,
+      user:{id:Number(created.id),name:created.name,email:created.email,role:"super-admin"},
+      message:"حساب مالک با نقش Super Admin ایجاد شد. راه‌اندازی اولیه برای همیشه قفل شد."
+    },201);
   }
   const gateFor=permission=>requirePermission(request,env,permission);
   const requireCsrf=async()=>await csrf(request,env);
@@ -1116,7 +1173,7 @@ async function adminExtraRoutes(request, env, path, url) {
   return null;
 }
 
-async function handle(request, env) {
+async function handle(request, env, ctx) {
   if (!env.DB) return json({message:"پیکربندی دیتابیس Worker ناقص است."},500);
   const url = new URL(request.url);
   if (url.pathname === "/healthz" || url.pathname === "/api/v1/health") {
@@ -1200,7 +1257,7 @@ async function handle(request, env) {
       await audit(env,account.id,"account.password_changed","user",account.id,request,null,{other_sessions_revoked:Number(revoked.meta?.changes||0)});
       return json({success:true,message:"رمز عبور با موفقیت تغییر کرد. نشست‌های دیگر حساب بسته شدند.",other_sessions_revoked:Number(revoked.meta?.changes||0)});
     }
-    if(path.startsWith("/admin/")){const extra=await adminExtraRoutes(request,env,path,url);if(extra)return extra;}
+    if(path.startsWith("/admin/")){const extra=await adminExtraRoutes(request,env,path,url,ctx);if(extra)return extra;}
     if(path.startsWith("/customer/")){const customerResponse=await customerAuthRoutes(request,env,path);if(customerResponse)return customerResponse;}
     if(path.startsWith("/customer/")){const customerDataResponse=await customerDataRoutes(request,env,path,url);if(customerDataResponse)return customerDataResponse;}
     if(path==="/auth/login" && request.method==="POST"){
@@ -1266,12 +1323,12 @@ async function handle(request, env) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const cors=corsHeaders(request);
     if(request.method==="OPTIONS")return new Response(null,{status:cors.allowed?204:403,headers:cors.headers});
     if(request.headers.has("Origin") && !cors.allowed)return json({message:"Origin مجاز نیست."},403);
     try {
-      const response=await handle(request,env);
+      const response=await handle(request,env,ctx);
       if(!cors.allowed)return response;
       const headers=new Headers(response.headers);
       cors.headers.forEach((value,key)=>headers.set(key,value));
