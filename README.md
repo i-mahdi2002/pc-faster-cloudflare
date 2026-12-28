@@ -13,7 +13,7 @@ PC FASTER is a Persian RTL ecommerce storefront for PC components, gaming system
 - **Source repository:** `i-mahdi2002/pc-faster-cloudflare`.
 - **Development branch:** `cloudflare-development`.
 
-The storefront worker serves the built frontend and forwards `/api/*` and `/sanctum/*` requests to the Preview API Worker through a service binding.
+The storefront worker serves a versioned **Cloudflare Workers Static Assets** bundle (including SPA route fallback) and forwards `/api/*` and `/sanctum/*` requests to the Preview API Worker through a service binding. The asset manifest for the current Preview build is tracked at `docs/preview-assets-manifest.json`; no public GitHub raw URL or private-repository token is needed at runtime.
 
 ## Preview safety and real catalog data
 
