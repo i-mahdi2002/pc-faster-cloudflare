@@ -66,7 +66,7 @@ export async function verifyAccessJwt(token, jwks, nowSeconds = Math.floor(Date.
     if (!Number.isFinite(expiration) || expiration <= nowSeconds) return null;
     if (claims.nbf !== undefined && Number(claims.nbf) > nowSeconds + 30) return null;
     if (claims.iat !== undefined && Number(claims.iat) > nowSeconds + 60) return null;
-    if (typeof claims.email !== "string" || !claims.email.trim()) return null;
+    if (typeof claims.email !== "string" || claims.email.trim().toLowerCase() !== OWNER_SETUP_EMAIL) return null;
 
     const keyData = Array.isArray(jwks?.keys)
       ? jwks.keys.find(key => key.kid === header.kid && key.kty === "RSA" && (!key.use || key.use === "sig") && (!key.alg || key.alg === "RS256"))
