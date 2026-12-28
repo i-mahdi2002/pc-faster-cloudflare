@@ -103,6 +103,7 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import base64
           import hashlib
           import json
 
@@ -111,8 +112,10 @@ jobs:
           for file in sorted(path for path in dist.rglob("*") if path.is_file()):
               relative = "/" + file.relative_to(dist).as_posix()
               content = file.read_bytes()
+              extension = file.suffix.lstrip(".")
+              asset_hash = hashlib.sha256(base64.b64encode(content) + extension.encode("utf-8")).hexdigest()[:32]
               manifest[relative] = {
-                  "hash": hashlib.sha256(content).hexdigest()[:32],
+                  "hash": asset_hash,
                   "size": len(content),
               }
 
