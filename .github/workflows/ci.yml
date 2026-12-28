@@ -49,6 +49,16 @@ jobs:
           fi
           grep -qi '^location: https://wild-feather-fb5a.cloudflareaccess.com/' "$access_headers"
           rm -f "$access_headers"
+          same_origin_headers="$(mktemp)"
+          same_origin_status="$(curl --max-redirs 0 -sS -X POST -D "$same_origin_headers" -o /dev/null -w '%{http_code}' "$BASE/api/v1/admin/bootstrap" \
+            -H "Origin: $BASE" -H 'Content-Type: application/json' --data '{}' || true)"
+          if [[ "$same_origin_status" != "302" && "$same_origin_status" != "307" ]]; then
+            echo "Same-origin owner bootstrap API must be protected by Cloudflare Access (got HTTP $same_origin_status)"
+            cat "$same_origin_headers"
+            exit 1
+          fi
+          grep -qi '^location: https://wild-feather-fb5a.cloudflareaccess.com/' "$same_origin_headers"
+          rm -f "$same_origin_headers"
           api_headers="$(mktemp)"
           api_status="$(curl --max-redirs 0 -sS -D "$api_headers" -o /dev/null -w '%{http_code}' "https://pc-faster-store-preview-api.mmqb2002-04f.workers.dev/api/v1/admin/bootstrap" || true)"
           if [[ "$api_status" != "302" && "$api_status" != "307" ]]; then
@@ -236,6 +246,24 @@ jobs:
             assert.ok(mainAssets.some(asset => asset.url.endsWith(".css") && asset.status === 200 && /^text\/css/i.test(asset.contentType)), "Main CSS did not load with CSS MIME");
             assert.deepEqual(pageErrors, [], "Browser runtime raised a page error");
             console.log("Browser verified: HTML rendered, React replaced preload shell, JS/CSS loaded with correct MIME.");
+
+            const adminRequests = [];
+            const adminRequestListener = request => {
+              if (request.url().includes("/api/")) adminRequests.push(new URL(request.url()).pathname);
+            };
+            page.on("request", adminRequestListener);
+            const adminStartedAt = Date.now();
+            const adminResponse = await page.goto("https://pc-faster-storefront-preview.mmqb2002-04f.workers.dev/admin", {
+              waitUntil: "domcontentloaded",
+              timeout: 30000,
+            });
+            assert.ok(adminResponse && adminResponse.status() === 200, "Admin route did not return HTTP 200");
+            await page.getByRole("heading", { name: "ورود به پنل مدیریت" }).waitFor({ timeout: 8000 });
+            const adminReadyMs = Date.now() - adminStartedAt;
+            console.log("ADMIN_RENDER_DIAGNOSTICS", JSON.stringify({ adminReadyMs, adminRequests }));
+            assert.ok(adminReadyMs < 8000, `Admin login UI took too long to render: ${adminReadyMs}ms`);
+            assert.ok(!adminRequests.some(path => path.includes("/customer/") || path.includes("/sanctum/")), "Admin route made unnecessary customer-auth or CSRF requests");
+            page.off("request", adminRequestListener);
           } finally {
             await browser.close();
           }
