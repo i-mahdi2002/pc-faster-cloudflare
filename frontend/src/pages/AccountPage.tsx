@@ -1,0 +1,26 @@
+import { useState } from "react";
+import { Bell, MapPin, Package, Heart, UserRound, ShieldAlert, ShoppingCart, LockKeyhole } from "lucide-react";
+import { Container } from "@/components/ui/primitives";
+import { Link } from "@/lib/router";
+import { useStore } from "@/lib/store";
+
+const tabs=[['overview','خلاصه حساب',UserRound],['profile','اطلاعات حساب',LockKeyhole],['addresses','آدرس‌های من',MapPin],['orders','سفارش‌های من',Package],['notifications','اعلان‌ها',Bell]] as const;
+type Tab=typeof tabs[number][0];
+const unavailable:Record<Exclude<Tab,'overview'>,{title:string;description:string;icon:typeof MapPin}>={
+ profile:{title:'اطلاعات حساب کاربری',description:'API مستقل پروفایل و احراز هویت مشتری در بک‌اند فعلی وجود ندارد. مسیرهای عمومی /auth/me و /auth/login در رابط مدیر استفاده می‌شوند و قرارداد یا guard جداگانه‌ای برای مشتری تعریف نشده؛ بنابراین پنل مشتری آن نشست مشترک را مصرف نمی‌کند.',icon:LockKeyhole},
+ addresses:{title:'مدیریت آدرس‌ها',description:'هیچ API برای فهرست، ثبت، ویرایش، حذف یا انتخاب آدرس پیش‌فرض مشتری در بک‌اند فعلی تعریف نشده است. به همین دلیل نشانی ساختگی یا ذخیره محلی نمایش داده نمی‌شود.',icon:MapPin},
+ orders:{title:'سفارش‌های من',description:'API مشتری برای ثبت سفارش، مشاهده سوابق، جزئیات و پیگیری سفارش در بک‌اند فعلی موجود نیست.',icon:Package},
+ notifications:{title:'اعلان‌های من',description:'API اعلان‌های مشتری در بک‌اند فعلی تعریف نشده است؛ اعلان نمونه یا ساختگی نمایش داده نمی‌شود.',icon:Bell},
+};
+export function AccountPage(){
+ const {wishlist,cartCount}=useStore(); const [tab,setTab]=useState<Tab>('overview');
+ return <div className="commerce-light-page min-h-[70vh] bg-paper pb-12 text-ink" dir="rtl">
+  <div className="border-b border-amber-300 bg-amber-50 px-4 py-3 text-center text-xs leading-6 text-amber-900">پنل مشتری هنوز API و نشست مستقل ندارد؛ مسیر احراز هویت مشترکی که در رابط مدیر استفاده می‌شود، به پنل مشتری متصل نشده است.</div>
+  <div className="border-b border-paperline bg-white"><Container className="py-5"><p className="text-xs font-bold text-accent">PC FASTER / MY ACCOUNT</p><h1 className="mt-1 text-2xl font-black">حساب کاربری من</h1><p className="mt-2 text-sm text-ink2">بخش‌های نیازمند API تا زمان فراهم‌شدن سرویس مشتری غیرفعال هستند.</p></Container></div>
+  <Container className="grid gap-5 py-6 lg:grid-cols-[250px_1fr]">
+   <aside className="h-fit overflow-hidden rounded-2xl border border-paperline bg-white"><div className="bg-[#F0F7FA] p-5"><div className="grid h-11 w-11 place-items-center rounded-full bg-accent/10 text-accent"><UserRound size={20}/></div><b className="mt-3 block">حساب مشتری</b><span className="mt-1 block text-xs text-ink2">ورود مشتری هنوز در دسترس نیست</span></div><nav className="p-2">{tabs.map(([id,label,Icon])=><button key={id} onClick={()=>setTab(id)} className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-right text-sm font-bold transition ${tab===id?'bg-accent/10 text-accent':'text-ink2 hover:bg-paper'}`}><Icon size={18}/>{label}</button>)}</nav></aside>
+   <section className="min-w-0 rounded-2xl border border-paperline bg-white p-5 shadow-sm sm:p-7">
+    {tab==='overview'?<><div className="flex items-center gap-3"><ShieldAlert className="text-amber-600" size={25}/><div><h2 className="text-xl font-black">وضعیت اتصال حساب</h2><p className="mt-1 text-sm text-ink2">داده‌های این صفحه فقط وضعیت واقعی قابلیت‌ها را نشان می‌دهد.</p></div></div><div className="mt-6 grid gap-3 sm:grid-cols-2"><div className="rounded-xl border border-paperline bg-paper p-4"><Heart className="text-accent"/><p className="mt-3 text-xs text-ink2">علاقه‌مندی‌های همین مرورگر</p><b className="mt-1 block text-2xl">{wishlist.length.toLocaleString('fa-IR')}</b><p className="mt-1 text-[11px] text-ink2">ذخیره حساب‌محور/سروری نیست.</p></div><div className="rounded-xl border border-paperline bg-paper p-4"><ShoppingCart className="text-accent"/><p className="mt-3 text-xs text-ink2">اقلام سبد خرید فعلی</p><b className="mt-1 block text-2xl">{cartCount.toLocaleString('fa-IR')}</b><p className="mt-1 text-[11px] text-ink2">سفارش یا پرداخت ثبت‌شده محسوب نمی‌شود.</p></div></div><div className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-7 text-amber-900"><b>نیازمندی بک‌اند:</b> API مستقل مشتری برای ثبت‌نام/ورود/خروج، پروفایل، نشانی‌ها، سفارش‌ها و اعلان‌ها باید ارائه شود. تا آن زمان این پنل هیچ اطلاعاتی را در LocalStorage یا state محلی به‌عنوان داده ذخیره‌شده حساب معرفی نمی‌کند.</div><Link to="/products" className="mt-5 inline-flex rounded-xl bg-accent px-5 py-3 text-sm font-bold text-white">مشاهده محصولات</Link></>:<><div className="flex items-center gap-3"><div className="grid h-11 w-11 place-items-center rounded-xl bg-amber-50 text-amber-700"><ShieldAlert size={21}/></div><div><h2 className="text-xl font-black">{unavailable[tab].title}</h2><span className="text-xs font-bold text-amber-700">اتصال API در دسترس نیست</span></div></div><p className="mt-5 rounded-xl bg-paper p-5 text-sm leading-8 text-ink2">{unavailable[tab].description}</p><p className="mt-4 text-xs leading-6 text-ink2">برای فعال‌شدن این قابلیت، مسیر API و قرارداد داده سمت سرور لازم است. این اصلاح فرانت‌اند به‌تنهایی نباید جایگزین سرویس واقعی شود.</p></>}</section>
+  </Container>
+ </div>;
+}
