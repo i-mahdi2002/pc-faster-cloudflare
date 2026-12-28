@@ -11,6 +11,8 @@
  */
 const FRONTEND_BASE =
   "https://raw.githubusercontent.com/i-mahdi2002/pc-faster-cloudflare/cloudflare-development/frontend/dist";
+// Bump this value whenever the built index.html or static asset set changes.
+const FRONTEND_BUILD = "2026-12-28-script-fallback-1";
 
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -106,6 +108,7 @@ async function fetchStatic(request, ctx) {
 
   // Ignore tracking/query parameters when caching the same static file.
   const cacheUrl = new URL(filePath, incoming.origin);
+  cacheUrl.searchParams.set("__build", FRONTEND_BUILD);
   const cacheKey = new Request(cacheUrl.toString(), { method: "GET" });
   const cache = caches.default;
   const cached = await cache.match(cacheKey);
