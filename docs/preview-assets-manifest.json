@@ -1,27 +1,27 @@
 {
-  "/assets/AccountPage-Vmb2CgAX.js": {
-    "hash": "9d3d029842a1ab3e8a8edfe095baee44",
-    "size": 16674
+  "/assets/AccountPage-Cc5jvHgT.js": {
+    "hash": "39ff23c86a794bce622d6e24e0a2af5a",
+    "size": 20066
   },
   "/assets/AdminPage-Bfd-Ph_r.css": {
     "hash": "930a570426dde23c026777e0fbf37830",
     "size": 30698
   },
-  "/assets/AdminPage-DYLzPnY4.js": {
-    "hash": "2eab0cc5a8815f4db5582b734a4a9f4a",
-    "size": 72876
+  "/assets/AdminPage-D42kDBfa.js": {
+    "hash": "ed0672e5b8610aba276b551affa723fd",
+    "size": 42665
   },
-  "/assets/BootstrapPage-Df304cPD.js": {
-    "hash": "f76b64dc98a195f9b0a607f2a090a4c1",
-    "size": 5797
+  "/assets/BootstrapPage-yqLPQ7iJ.js": {
+    "hash": "7a46375e3c54e5e52826753986558e02",
+    "size": 5833
   },
-  "/assets/CartPage-airve3qN.js": {
-    "hash": "3b771ae65124e19e4c98d90473a78ad6",
-    "size": 13578
+  "/assets/CartPage-DRUKrY_J.js": {
+    "hash": "aa4270f963157221642f35cc41a90de7",
+    "size": 13613
   },
-  "/assets/ContentPages-xkuro19N.js": {
-    "hash": "233f522fa111a8b3fe09ce8e571436a2",
-    "size": 3256
+  "/assets/ContentPages-ayO4Nk7W.js": {
+    "hash": "762032464dc5c7175d59474547f1cfc3",
+    "size": 35379
   },
   "/assets/cooler-1-CywKIsYR.jpg": {
     "hash": "5d9a863cd8f36d406e42c573686752c4",
@@ -35,9 +35,13 @@
     "hash": "ff0d97493847f637d315211ed72afdfe",
     "size": 24268
   },
-  "/assets/EditorialPage-fYNISynR.js": {
-    "hash": "2ea6a08cece01ce9ae9f35191bfea930",
-    "size": 1626
+  "/assets/EditorialPage-BMeUmJMk.js": {
+    "hash": "73610230ea38a271afa7e370f565a254",
+    "size": 6915
+  },
+  "/assets/FilterableProductGrid-CKPMKZzE.js": {
+    "hash": "a1b91a55a3b1491361bb02b2a6c819c0",
+    "size": 7943
   },
   "/assets/g-cooling-BBuPES3r.jpg": {
     "hash": "dee9a1ff1730da5e1cd00c91df6fdcdc",
@@ -115,25 +119,21 @@
     "hash": "fc89a0bf47d39719022a5984bbf67f7b",
     "size": 76503
   },
-  "/assets/HardwareScene-BgDK7fdM.js": {
-    "hash": "89d7eac1879a78a15fc4a8b70e558395",
-    "size": 7065
-  },
   "/assets/headset-white-DRP1Fyoi.jpg": {
     "hash": "3ced99e3200fad0ef4017c36763652a9",
     "size": 26922
   },
-  "/assets/icons-vendor-CHWVr7Dc.js": {
-    "hash": "effeb268623436523471d2120ae71216",
-    "size": 28510
+  "/assets/icons-vendor-CDMssJoJ.js": {
+    "hash": "ddda222cd0d4e709badd9502b2a86913",
+    "size": 27133
   },
-  "/assets/index-f5dwz4p5.js": {
-    "hash": "85f72889555c9be5231031a86a8dc8f6",
-    "size": 104571
+  "/assets/index-BgY3_Kjy.js": {
+    "hash": "ce566571be3367c0168d4146ca95bba6",
+    "size": 127062
   },
-  "/assets/index-NK_RAZqk.css": {
-    "hash": "0e587de45a5c803d7c6cc58ebf1c2fee",
-    "size": 78762
+  "/assets/index-D7dVAYtw.css": {
+    "hash": "a0aaf29f4df4153a0aff02388fb8dd10",
+    "size": 83113
   },
   "/assets/kb-black-BjIvGJFm.jpg": {
     "hash": "3cd4eec0152fc098e2d936f65086058e",
@@ -203,13 +203,13 @@
     "hash": "d1a221d3a43f66af1fecd261c71c67e3",
     "size": 46401
   },
-  "/assets/PasswordChangeForm-B2b1afns.js": {
-    "hash": "5de389d8523f52f19c47452d950678c0",
-    "size": 3550
+  "/assets/PriceRangeFilter-CJW_Dzjk.js": {
+    "hash": "2f12a6c36522a0fef30d7ffea90c2601",
+    "size": 2304
   },
-  "/assets/ProductPage-C5wI3Mh4.js": {
-    "hash": "489d064ceb6bcf0441b1f4b09e80769c",
-    "size": 24400
+  "/assets/ProductPage-Byb5Ciww.js": {
+    "hash": "b0bdb20fecdfd427b12b7f5f863fa212",
+    "size": 24435
   },
   "/assets/ram-1-DXEbx0Gg.jpg": {
     "hash": "88d40f0bedab1c5e9436a84d0e90b35b",
@@ -223,9 +223,9 @@
     "hash": "5448e80de65c13e1d559478c0e107907",
     "size": 192347
   },
-  "/assets/ShopPage-DR7asRZZ.js": {
-    "hash": "0dee865a99f461df46a6f9c807548773",
-    "size": 14078
+  "/assets/ShopPage-CR9JW9no.js": {
+    "hash": "065201f1761a08fd2cb6adab2f4f3167",
+    "size": 12330
   },
   "/assets/ssd-1-B2FBcVZd.jpg": {
     "hash": "7ce701e3cbaa7eaf5491475c8208736c",
