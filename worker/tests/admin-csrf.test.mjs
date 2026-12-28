@@ -1,0 +1,82 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import worker from "../src/index.js";
+
+const roles = [{ id: 1, name: "Super Administrator", slug: "super-admin" }];
+
+function createDatabase() {
+  const writes = [];
+  return {
+    writes,
+    prepare(sql) {
+      const statement = {
+        values: [],
+        bind(...values) {
+          this.values = values;
+          return this;
+        },
+        async first() {
+          if (sql.includes("FROM user_sessions s JOIN users u")) {
+            return { session_id: "session-1", id: 1, name: "Admin", email: "admin@example.com", is_active: 1 };
+          }
+          if (sql.includes("SELECT (SELECT COUNT(*) FROM products WHERE category_id=?)")) {
+            return { products: 0, children: 0 };
+          }
+          if (sql.includes("SELECT id FROM categories WHERE id=?")) return { id: 1 };
+          if (sql.includes("SELECT * FROM categories WHERE id=?")) return { id: 1, name: "Test Category" };
+          if (sql.includes("SELECT * FROM products WHERE id=? AND deleted_at IS NULL")) {
+            return { id: 1, name: "Test Product", status: "draft" };
+          }
+          return null;
+        },
+        async all() {
+          if (sql.includes("FROM roles r JOIN role_user ru ON ru.role_id=r.id")) return { results: roles };
+          return { results: [] };
+        },
+        async run() {
+          writes.push({ sql, values: this.values });
+          return { meta: { last_row_id: 7 } };
+        },
+      };
+      return statement;
+    },
+  };
+}
+
+const product = {
+  category_id: 1,
+  brand_id: null,
+  name: "Test Product",
+  slug: "test-product",
+  sku: "SKU-TEST-1",
+  price_toman: 1000,
+  status: "draft",
+  is_featured: false,
+};
+
+const cases = [
+  { name: "rejects category creation without CSRF", path: "/api/v1/admin/categories", method: "POST", body: { name: "Test Category", slug: "test-category" } },
+  { name: "rejects category update without CSRF", path: "/api/v1/admin/categories/1", method: "PUT", body: { name: "Test Category", slug: "test-category" } },
+  { name: "rejects category deletion without CSRF", path: "/api/v1/admin/categories/1", method: "DELETE" },
+  { name: "rejects product creation without CSRF", path: "/api/v1/admin/products", method: "POST", body: product },
+  { name: "rejects product update without CSRF", path: "/api/v1/admin/products/1", method: "PUT", body: product },
+  { name: "rejects product archival without CSRF", path: "/api/v1/admin/products/1", method: "DELETE" },
+  { name: "rejects personal preference updates without CSRF", path: "/api/v1/admin/preferences/personal", method: "PUT", body: { preferences: { theme: "dark" } } },
+];
+
+for (const item of cases) {
+  test(item.name, async () => {
+    const DB = createDatabase();
+    const headers = { Cookie: "pcf_session=valid-session" };
+    if (item.body) headers["Content-Type"] = "application/json";
+    const request = new Request("https://pc-faster.example" + item.path, {
+      method: item.method,
+      headers,
+      body: item.body ? JSON.stringify(item.body) : undefined,
+    });
+
+    const response = await worker.fetch(request, { DB });
+    assert.equal(response.status, 419);
+    assert.deepEqual(DB.writes, []);
+  });
+}
