@@ -1,0 +1,40 @@
+name: Import original PC FASTER source snapshot
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/import-source-snapshot.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  source-snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Cloudflare edition repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Checkout original source (read-only)
+        uses: actions/checkout@v4
+        with:
+          repository: i-mahdi2002/pc-faster
+          ref: main
+          path: .source
+          fetch-depth: 1
+
+      - name: Copy immutable starting snapshot
+        shell: bash
+        run: |
+          rsync -a --exclude='.git' --exclude='.github' .source/ ./
+          rm -rf .source
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "chore: import original PC FASTER source snapshot before Cloudflare migration" || {
+            echo "No snapshot changes were needed."
+          }
+          git push origin HEAD:main
