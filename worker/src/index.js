@@ -205,6 +205,7 @@ async function audit(env, userId, action, type, id, request, before = null, afte
 async function adminCategory(request, env, id, method) {
   const gate = await requirePermission(request, env, "categories.manage");
   if (gate.error) return gate.error;
+  if (method !== "GET" && !await csrf(request, env)) return json({message:"درخواست از نظر CSRF معتبر نیست."},419);
   if (method === "GET") return json(await categoryTree(env,true));
   if (method === "POST" || method === "PUT") {
     const data = await bodyJson(request);
@@ -238,6 +239,7 @@ async function adminCategory(request, env, id, method) {
 async function adminProducts(request, env, id, method, url) {
   const gate = await requirePermission(request, env, "products.manage");
   if (gate.error) return gate.error;
+  if (method !== "GET" && !await csrf(request, env)) return json({message:"درخواست از نظر CSRF معتبر نیست."},419);
   if (method === "GET" && !id) {
     const page = Math.max(1,Number(url.searchParams.get("page")||1));
     const perPage = Math.min(100,Math.max(1,Number(url.searchParams.get("per_page")||20)));
@@ -298,6 +300,7 @@ async function preferences(request, env, method, scope) {
     ]);
     return json({global:parseJson(globalRow?.value_json,{}),personal:parseJson(personalRow?.preferences_json,{})});
   }
+  if (!await csrf(request, env)) return json({message:"درخواست از نظر CSRF معتبر نیست."},419);
   const data=await bodyJson(request);
   const prefs=JSON.stringify(data.preferences||{});
   if(scope==="global"){
