@@ -730,7 +730,13 @@ async function adminExtraRoutes(request, env, path, url, ctx) {
       return json({ message: "ثبت نقش Super Admin کامل نشد. برای جلوگیری از دسترسی ناقص، ورود را انجام ندهید و با پشتیبانی فنی تماس بگیرید." }, 500);
     }
 
-    await audit(env,Number(created.id),"admin.bootstrap_completed","user",Number(created.id),request,null,{email});
+    try {
+      await audit(env,Number(created.id),"admin.bootstrap_completed","user",Number(created.id),request,null,{email});
+    } catch (error) {
+      // The owner account and permanent bootstrap lock are already committed.
+      // An audit transport failure must not make the browser retry account creation.
+      console.error(JSON.stringify({ service:"pc-faster-store-api", action:"admin.bootstrap_audit", error:String(error) }));
+    }
     return json({
       success:true,
       user:{id:Number(created.id),name:created.name,email:created.email,role:"super-admin"},
