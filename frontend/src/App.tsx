@@ -8,12 +8,15 @@ import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { Panels } from "@/components/layout/Panels";
 import { HomePage } from "@/pages/HomePage";
-import { ShopPage } from "@/pages/ShopPage";
-import { ProductPage } from "@/pages/ProductPage";
-import { CartPage, CheckoutPage } from "@/pages/CartPage";
-import { EditorialPage } from "@/pages/EditorialPage";
-import { ContentPage } from "@/pages/ContentPages";
-import { AccountPage } from "@/pages/AccountPage";
+
+// Keep the first view small. Secondary routes are downloaded only when opened;
+// large editors and account/checkout screens should not block the public homepage.
+const ShopPage = lazy(() => import("@/pages/ShopPage").then(module => ({ default: module.ShopPage })));
+const ProductPage = lazy(() => import("@/pages/ProductPage").then(module => ({ default: module.ProductPage })));
+const CartPage = lazy(() => import("@/pages/CartPage").then(module => ({ default: module.CartPage })));
+const CheckoutPage = lazy(() => import("@/pages/CartPage").then(module => ({ default: module.CheckoutPage })));
+const EditorialPage = lazy(() => import("@/pages/EditorialPage").then(module => ({ default: module.EditorialPage })));
+const ContentPage = lazy(() => import("@/pages/ContentPages").then(module => ({ default: module.ContentPage })));
 const AdminPage = lazy(() => import("@/admin/AdminPage").then(module => ({ default: module.AdminPage })));
 const BootstrapPage = lazy(() => import("@/pages/BootstrapPage").then(module => ({ default: module.BootstrapPage })));
 
@@ -33,13 +36,13 @@ function Routes() {
   if (path === "/admin/setup") return <Suspense fallback={<RoutePending />}><BootstrapPage /></Suspense>;
   if (path === "/admin" || path.startsWith("/admin/")) return <Suspense fallback={<RoutePending />}><AdminPage /></Suspense>;
   if (path === "/") return <HomePage />;
-  if (path.startsWith("/product/")) return <ProductPage />;
-  if (path === "/cart") return <CartPage />;
-  if (path === "/account") return <AccountPage />;
-  if (path === "/checkout") return <CheckoutPage />;
-  if (path === "/products" || path === "/shop" || path.startsWith("/category/")) return <ShopPage />;
-  if (["/gaming-pcs", "/workstations"].includes(path)) return <EditorialPage />;
-  return <ContentPage />;
+  if (path.startsWith("/product/")) return <Suspense fallback={<RoutePending />}><ProductPage /></Suspense>;
+  if (path === "/cart") return <Suspense fallback={<RoutePending />}><CartPage /></Suspense>;
+  if (path === "/account") return <Suspense fallback={<RoutePending />}><AccountPage /></Suspense>;
+  if (path === "/checkout") return <Suspense fallback={<RoutePending />}><CheckoutPage /></Suspense>;
+  if (path === "/products" || path === "/shop" || path.startsWith("/category/")) return <Suspense fallback={<RoutePending />}><ShopPage /></Suspense>;
+  if (["/gaming-pcs", "/workstations"].includes(path)) return <Suspense fallback={<RoutePending />}><EditorialPage /></Suspense>;
+  return <Suspense fallback={<RoutePending />}><ContentPage /></Suspense>;
 }
 
 function CatalogBootstrap() {
