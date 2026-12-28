@@ -85,6 +85,13 @@ export type Paginated<T> = {
   from: number | null; to: number | null;
 };
 
+export const accountApi = {
+  changePassword: (currentPassword: string, newPassword: string) => apiRequest<{ success: boolean; message: string; other_sessions_revoked: number }>("/account/password", {
+    method: "POST",
+    body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+  }),
+};
+
 export const adminApi = {
   login: (email: string, password: string) => apiRequest<{ user: BackendUser }>("/auth/login", { method: "POST", body: JSON.stringify({ email, password }) }),
   me: () => apiRequest<{ user: BackendUser }>("/auth/me"),
