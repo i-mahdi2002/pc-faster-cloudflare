@@ -28,8 +28,10 @@ Preview and Production use separate Workers, service bindings and D1 databases. 
 - API Worker version 21 is deployed and retains its D1 binding and `BOOTSTRAP_TOKEN` secret binding.
 - API changes include the corrected navigation query (`navigation_items.sort_order AS position`) and active product warranty data.
 - The storefront gateway uses the `ASSETS` binding and service binding `API` to `pc-faster-store-preview-api`.
-- The current frontend source and Vite build are committed on `cloudflare-development`; the latest build output and `docs/preview-assets-manifest.json` are updated.
-- The current manifest has not yet been attached to a new storefront Worker version. The active gateway is therefore still serving its previous static asset bundle. Do not describe the latest React bundle as live until a new gateway version is deployed and checked.
+- Storefront gateway version 19 (`cdb39da0-d3b6-4d8b-88b7-9636f629da27`) is deployed at 100% traffic with the latest Workers Static Assets manifest.
+- The gateway version retains the `ASSETS` binding and the `API` service binding to `pc-faster-store-preview-api`.
+- The live bundle includes the D1-backed storefront data hydration, signed-in wishlist synchronization and product warranty checkout mapping.
+- The Preview storefront SPA route `/admin/setup` redirects to its canonical trailing-slash URL and serves the current HTML and JavaScript asset successfully.
 
 ## Preview D1 data state
 
@@ -69,9 +71,10 @@ Cloudflare R2 is not enabled. The current receipt flow uses the D1 receipt table
 
 ## CI and verification
 
-The latest successful GitHub Actions run is `52345407550` on `cloudflare-development`. It passed:
+The latest successful GitHub Actions run is `52346601133` on `cloudflare-development`. It passed:
 - 11 Worker admin CSRF regression tests.
 - Preview HTTP smoke tests for `/healthz`, categories, products and `/api/v1/storefront`.
+- SPA fallback and built JavaScript asset response for `/admin/setup`.
 - TypeScript typecheck.
 - Vite production build and Preview build artifact upload.
 
