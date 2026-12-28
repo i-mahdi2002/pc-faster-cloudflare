@@ -11,6 +11,140 @@ const SESSION_DAYS = 7;
 // These values are public identifiers, not credentials; Access performs the authentication.
 const OWNER_SETUP_ACCESS_AUD = "c9e141584823ae841df23be822164c730dbab683d0f5ec37b02c7c07660b4a26";
 const OWNER_SETUP_EMAIL = "mmqb2002@gmail.com";
+const OWNER_SETUP_ACCESS_ISSUER = "https://wild-feather-fb5a.cloudflareaccess.com";
+const OWNER_SETUP_ACCESS_JWKS_URL = OWNER_SETUP_ACCESS_ISSUER + "/cdn-cgi/access/certs";
+let ownerAccessJwks = null;
+let ownerAccessJwksExpiresAt = 0;
+let ownerAccessJwksPromise = null;
+
+function decodeBase64Url(value) {
+  if (typeof value !== "string" || !/^[A-Za-z0-9_-]+$/.test(value)) return null;
+  try {
+    const base64 = value.replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64 + "=".repeat((4 - base64.length % 4) % 4);
+    return Uint8Array.from(atob(padded), character => character.charCodeAt(0));
+  } catch {
+    return null;
+  }
+}
+
+function decodeAccessJwtHeader(token) {
+  try {
+    const encoded = String(token || "").split(".")[0];
+    const bytes = decodeBase64Url(encoded);
+    return bytes ? JSON.parse(new TextDecoder().decode(bytes)) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Verify a Cloudflare Access JWT without trusting forwarded identity headers.
+ * The signature, issuer, exact application audience and time claims are checked
+ * before the email claim can be used for first-owner authorization.
+ */
+export async function verifyAccessJwt(token, jwks, nowSeconds = Math.floor(Date.now() / 1000)) {
+  try {
+    if (typeof token !== "string" || token.length > 12288) return null;
+    const parts = token.split(".");
+    if (parts.length !== 3 || parts.some(part => !part)) return null;
+    const headerBytes = decodeBase64Url(parts[0]);
+    const payloadBytes = decodeBase64Url(parts[1]);
+    const signature = decodeBase64Url(parts[2]);
+    if (!headerBytes || !payloadBytes || !signature) return null;
+
+    const header = JSON.parse(new TextDecoder().decode(headerBytes));
+    const claims = JSON.parse(new TextDecoder().decode(payloadBytes));
+    if (header?.alg !== "RS256" || typeof header.kid !== "string") return null;
+    if (claims?.iss !== OWNER_SETUP_ACCESS_ISSUER) return null;
+    const audienceMatches = Array.isArray(claims.aud)
+      ? claims.aud.includes(OWNER_SETUP_ACCESS_AUD)
+      : claims.aud === OWNER_SETUP_ACCESS_AUD;
+    if (!audienceMatches) return null;
+
+    const expiration = Number(claims.exp);
+    if (!Number.isFinite(expiration) || expiration <= nowSeconds) return null;
+    if (claims.nbf !== undefined && Number(claims.nbf) > nowSeconds + 30) return null;
+    if (claims.iat !== undefined && Number(claims.iat) > nowSeconds + 60) return null;
+    if (typeof claims.email !== "string" || !claims.email.trim()) return null;
+
+    const keyData = Array.isArray(jwks?.keys)
+      ? jwks.keys.find(key => key.kid === header.kid && key.kty === "RSA" && (!key.use || key.use === "sig") && (!key.alg || key.alg === "RS256"))
+      : null;
+    if (!keyData) return null;
+
+    const publicKey = await crypto.subtle.importKey(
+      "jwk",
+      keyData,
+      { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+      false,
+      ["verify"]
+    );
+    const signedContent = new TextEncoder().encode(parts[0] + "." + parts[1]);
+    const validSignature = await crypto.subtle.verify(
+      "RSASSA-PKCS1-v1_5",
+      publicKey,
+      signature,
+      signedContent
+    );
+    return validSignature ? claims : null;
+  } catch {
+    return null;
+  }
+}
+
+async function loadOwnerAccessJwks(forceRefresh = false) {
+  if (!forceRefresh && ownerAccessJwks && Date.now() < ownerAccessJwksExpiresAt) return ownerAccessJwks;
+  if (!forceRefresh && ownerAccessJwksPromise) return ownerAccessJwksPromise;
+
+  const pending = (async () => {
+    const response = await fetch(OWNER_SETUP_ACCESS_JWKS_URL, {
+      headers: { Accept: "application/json" },
+    });
+    if (!response.ok) throw new Error("Cloudflare Access signing keys could not be loaded.");
+    const value = await response.json();
+    if (!Array.isArray(value?.keys) || value.keys.length === 0) {
+      throw new Error("Cloudflare Access returned no signing keys.");
+    }
+    ownerAccessJwks = value;
+    ownerAccessJwksExpiresAt = Date.now() + 5 * 60 * 1000;
+    return value;
+  })();
+
+  if (!forceRefresh) ownerAccessJwksPromise = pending;
+  try {
+    return await pending;
+  } finally {
+    if (!forceRefresh && ownerAccessJwksPromise === pending) ownerAccessJwksPromise = null;
+  }
+}
+
+async function ownerAccessIdentity(request, ctx) {
+  if (ctx?.access) {
+    if (ctx.access.aud !== OWNER_SETUP_ACCESS_AUD) return null;
+    try {
+      return await ctx.access.getIdentity();
+    } catch {
+      return null;
+    }
+  }
+
+  const token = request.headers.get("Cf-Access-Jwt-Assertion");
+  if (!token) return null;
+  try {
+    let jwks = await loadOwnerAccessJwks();
+    let claims = await verifyAccessJwt(token, jwks);
+    const kid = decodeAccessJwtHeader(token)?.kid;
+    if (!claims && (!Array.isArray(jwks.keys) || !jwks.keys.some(key => key.kid === kid))) {
+      jwks = await loadOwnerAccessJwks(true);
+      claims = await verifyAccessJwt(token, jwks);
+    }
+    return claims ? { email: claims.email, name: claims.name || "" } : null;
+  } catch (error) {
+    console.error(JSON.stringify({ service: "pc-faster-store-api", action: "owner_access_verification", error: String(error) }));
+    return null;
+  }
+}
 
 function json(data, status = 200, headers = {}) {
   const h = new Headers(headers);
@@ -646,20 +780,18 @@ async function customerDataRoutes(request, env, path, url) {
 async function adminExtraRoutes(request, env, path, url, ctx) {
   const method=request.method;
   if (path === "/admin/bootstrap" && method === "POST") {
-    // This route is protected by the PC FASTER Preview Owner Setup Access app.
-    // The API is called directly on its own hostname so Cloudflare can populate ctx.access.
-    // Access authenticates the API hostname. Also require the exact storefront
-    // Origin so a third-party website cannot submit a cross-site bootstrap form.
+    // The storefront protects this same-origin API path with Cloudflare Access.
+    // When the request reaches this Worker through a service binding, verify the
+    // forwarded Access JWT cryptographically instead of relying on ctx.access,
+    // which belongs to the front-door Worker invocation.
     if (request.headers.get("Origin") !== "https://pc-faster-storefront-preview.mmqb2002-04f.workers.dev") {
       return json({ message: "مبدأ درخواست برای راه‌اندازی مالک مجاز نیست." }, 403);
     }
-    if (!ctx?.access || ctx.access.aud !== OWNER_SETUP_ACCESS_AUD) {
-      return json({ message: "برای راه‌اندازی مالک، ابتدا با ایمیل مالک از Cloudflare Access وارد شوید." }, 403);
+    const identity = await ownerAccessIdentity(request, ctx);
+    if (!identity) {
+      return json({ message: "نشست امن Cloudflare Access معتبر نیست یا منقضی شده است. صفحه راه‌اندازی را تازه‌سازی و دوباره وارد شوید." }, 403);
     }
-    let identity;
-    try { identity = await ctx.access.getIdentity(); }
-    catch { return json({ message: "هویت Cloudflare Access قابل تأیید نیست." }, 403); }
-    const authenticatedEmail = String(identity?.email || "").trim().toLowerCase();
+    const authenticatedEmail = String(identity.email || "").trim().toLowerCase();
     if (authenticatedEmail !== OWNER_SETUP_EMAIL) {
       return json({ message: "این حساب اجازه راه‌اندازی مالک PC FASTER را ندارد." }, 403);
     }
