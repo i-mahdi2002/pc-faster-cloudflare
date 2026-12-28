@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { Minus, Plus, Trash2, ShoppingBag, ArrowLeft, ShieldCheck } from "lucide-react";
-import { dataProvider } from "@/data";
+import { dataProvider, isCatalogApiConnected } from "@/data";
 import type { Product } from "@/data/types";
 import { useStore } from "@/lib/store";
 import { Link } from "@/lib/router";
@@ -18,9 +18,11 @@ export function CartPage() {
     return { lineId, product, qty, variant, warranty, unitPrice };
   }).filter((x): x is {lineId:string;product:Product;qty:number;variant:NonNullable<Product["variants"]>[number]|undefined;warranty:NonNullable<Product["warranties"]>[number]|undefined;unitPrice:number} => !!x.product), [cart]);
   const subtotal = items.reduce((sum, x) => sum + x.unitPrice * x.qty, 0);
+  const hasDemoItems = items.some(item => item.product.contentMode === "demo");
+  const canCheckout = isCatalogApiConnected() && items.length > 0 && !hasDemoItems && items.every(item => item.product.availability === "in-stock");
   return <div className="cart-page min-h-[65vh] bg-paper text-ink">
     <div className="border-b border-paperline bg-white"><Container className="py-7"><p className="text-xs text-ink2">خانه / سبد خرید</p><h1 className="mt-2 text-2xl font-black">سبد خرید شما</h1><p className="mt-1 text-sm text-ink2">{faNum(items.length)} محصول در سبد خرید</p></Container></div>
-    <Container className="grid gap-6 py-7 lg:grid-cols-[1fr_360px]"><div className="col-span-full rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm leading-7 text-amber-900">این سبد فقط در همین مرورگر نگهداری می‌شود. کاتالوگ و قیمت‌ها داده نمونه‌اند و API عمومی محصولات، موجودی، تخفیف و ثبت سفارش در بک‌اند فعلی ارائه نشده است؛ بنابراین مبلغ‌ها پیش‌فاکتور معتبر نیستند.</div>
+    <Container className="grid gap-6 py-7 lg:grid-cols-[1fr_360px]"><div className="col-span-full rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm leading-7 text-amber-900">{!isCatalogApiConnected() ? "کاتالوگ از API دریافت نشده است؛ اطلاعات محلی فقط برای پیش‌نمایش هستند." : hasDemoItems ? "این محیط Preview است و اقلام سبد داده آزمایشی‌اند؛ ثبت سفارش واقعی در محیط آزمایشی مسدود است." : "قیمت و موجودی نهایی در زمان ثبت سفارش دوباره در سرور بررسی می‌شوند. سبد خرید فعلی در همین مرورگر نگهداری می‌شود."}</div>
       {items.length === 0 ? <div className="col-span-full rounded-3xl border border-paperline bg-white px-5 py-16 text-center"><ShoppingBag className="mx-auto mb-4 text-accent" size={44}/><h2 className="text-xl font-black">سبد خرید شما خالی است</h2><p className="mt-2 text-sm text-ink2">برای شروع، محصولات موردنیازتان را از فروشگاه انتخاب کنید.</p><Link to="/products" className="mt-6 inline-flex items-center gap-2 rounded-xl commerce-cta px-6 py-3 font-bold text-white">مشاهده محصولات <ArrowLeft size={17}/></Link></div> : <>
         <section className="space-y-3">
           {items.map(({lineId,product:p,qty,variant,warranty,unitPrice}) => <article key={lineId} className="grid grid-cols-[84px_1fr] gap-3 rounded-2xl border border-paperline bg-white p-3 sm:grid-cols-[112px_1fr_auto] sm:items-center sm:p-4">
@@ -35,8 +37,8 @@ export function CartPage() {
         <aside className="h-fit rounded-2xl border border-paperline bg-white p-5 lg:sticky lg:top-28">
           <h2 className="text-lg font-black">خلاصه سفارش</h2>
           <div className="my-4 border-t border-dashed border-paperline pt-4"><div className="flex items-center justify-between"><span className="font-bold">جمع نمونه کالاها</span><strong className="text-xl">{faNum(subtotal)} <small className="text-xs">تومان</small></strong></div></div>
-          <button type="button" disabled className="flex h-12 w-full cursor-not-allowed items-center justify-center rounded-xl bg-slate-300 font-extrabold text-slate-600">ثبت سفارش غیرفعال است</button>
-          <p className="mt-3 text-xs leading-6 text-rose-700">API ثبت سفارش، محاسبه ارسال، کوپن و درگاه پرداخت در بک‌اند موجود نیست. برای جلوگیری از ثبت سفارش غیرواقعی، ادامه خرید غیرفعال شده است.</p>
+          {canCheckout ? <Link to="/checkout" className="flex h-12 w-full items-center justify-center rounded-xl commerce-cta font-extrabold text-white">ادامه و تکمیل سفارش</Link> : <button type="button" disabled className="flex h-12 w-full cursor-not-allowed items-center justify-center rounded-xl bg-slate-300 font-extrabold text-slate-600">ثبت سفارش در این محیط در دسترس نیست</button>}
+          <p className="mt-3 text-xs leading-6 text-ink2">{hasDemoItems ? "محصولات نمایشی Preview قابل خرید نیستند." : !isCatalogApiConnected() ? "ابتدا باید کاتالوگ معتبر از API دریافت شود." : "فقط محصولات دارای موجودی و قیمت تأییدشده امکان ثبت سفارش دارند."}</p>
         </aside>
       </>}
     </Container>
