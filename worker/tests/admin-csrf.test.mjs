@@ -175,3 +175,92 @@ test("rejects account password changes when the current password is incorrect", 
   assert.equal(response.status, 403);
   assert.deepEqual(DB.writes, []);
 });
+
+const ownerAud = "c9e141584823ae841df23be822164c730dbab683d0f5ec37b02c7c07660b4a26";
+const ownerEmail = "mmqb2002@gmail.com";
+const ownerCsrf = "c".repeat(48);
+
+function ownerAccess(email = ownerEmail, aud = ownerAud) {
+  return { access: { aud, getIdentity: async () => ({ email }) } };
+}
+
+function ownerRequest({ email = ownerEmail, includeCsrf = true } = {}) {
+  const headers = { "Content-Type": "application/json", Origin: "https://pc-faster-storefront-preview.mmqb2002-04f.workers.dev" };
+  if (includeCsrf) {
+    headers.Cookie = `XSRF-TOKEN=${ownerCsrf}`;
+    headers["X-XSRF-TOKEN"] = ownerCsrf;
+  }
+  return new Request("https://pc-faster-store-preview-api.mmqb2002-04f.workers.dev/api/v1/admin/bootstrap", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ name: "PC FASTER Owner", email, password: "P".repeat(20) }),
+  });
+}
+
+function ownerDatabase(claimAllowed = true) {
+  const batches = [];
+  const writes = [];
+  let created = null;
+  return {
+    batches, writes,
+    prepare(sql) {
+      const item = { sql, values: [], bind(...values) { this.values = values; return this; } };
+      item.first = async () => {
+        if (sql.includes("SELECT id FROM roles WHERE slug='super-admin'")) return { id: 1 };
+        if (sql.includes("SELECT id,name,email FROM users WHERE email=?")) return created;
+        return null;
+      };
+      item.run = async () => { writes.push({ sql, values: item.values }); return { meta: { changes: 1 } }; };
+      return item;
+    },
+    async batch(items) {
+      batches.push(items.map(x => ({ sql: x.sql, values: x.values })));
+      if (!claimAllowed) return [{ meta: { changes: 0 } }, { meta: { changes: 0 } }, { meta: { changes: 0 } }, { meta: { changes: 0 } }];
+      created = { id: 99, name: "PC FASTER Owner", email: ownerEmail };
+      return [{ meta: { changes: 1 } }, { meta: { changes: 1 } }, { meta: { changes: 1 } }, { meta: { changes: 1 } }];
+    },
+  };
+}
+
+test("owner bootstrap rejects requests without an Access identity", async () => {
+  const DB = ownerDatabase();
+  const response = await worker.fetch(ownerRequest(), { DB });
+  assert.equal(response.status, 403);
+  assert.equal(DB.batches.length, 0);
+});
+
+test("owner bootstrap rejects an identity that is not the configured owner", async () => {
+  const DB = ownerDatabase();
+  const response = await worker.fetch(ownerRequest(), { DB }, ownerAccess("other@example.com"));
+  assert.equal(response.status, 403);
+  assert.equal(DB.batches.length, 0);
+});
+
+test("owner bootstrap requires CSRF even after Access authentication", async () => {
+  const DB = ownerDatabase();
+  const response = await worker.fetch(ownerRequest({ includeCsrf: false }), { DB }, ownerAccess());
+  assert.equal(response.status, 419);
+  assert.equal(DB.batches.length, 0);
+});
+
+test("owner bootstrap creates the Super Admin through one conditional D1 batch", async () => {
+  const DB = ownerDatabase();
+  const response = await worker.fetch(ownerRequest(), { DB }, ownerAccess());
+  const payload = await response.json();
+  assert.equal(response.status, 201);
+  assert.equal(payload.success, true);
+  assert.equal(payload.user.role, "super-admin");
+  assert.equal(DB.batches.length, 1);
+  assert.equal(DB.batches[0].length, 4);
+  assert.match(DB.batches[0][0].sql, /ON CONFLICT\(key\) DO NOTHING/);
+  assert.match(DB.batches[0][0].sql, /NOT EXISTS/);
+  assert.match(DB.batches[0][2].sql, /super-admin/);
+});
+
+test("owner bootstrap rejects a second claim without writing an account", async () => {
+  const DB = ownerDatabase(false);
+  const response = await worker.fetch(ownerRequest(), { DB }, ownerAccess());
+  assert.equal(response.status, 409);
+  assert.equal(DB.batches.length, 1);
+  assert.equal(DB.writes.length, 0);
+});
