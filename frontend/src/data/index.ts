@@ -31,10 +31,24 @@ export function setRemoteCatalog(nextProducts: Product[], nextCategories: Catego
 export * from "./types";
 
 export const dataProvider = {
-  getSiteSettings: () => ({ ...siteSettings, ...(liveStorefrontSettings.store_profile || {}) }),
+  getSiteSettings: () => {
+    const profile = liveStorefrontSettings.store_profile || {};
+    return {
+      ...siteSettings,
+      ...profile,
+      contact: { ...siteSettings.contact, ...(profile.contact || {}) },
+      social: Array.isArray(profile.social) ? profile.social : siteSettings.social,
+      theme: { ...siteSettings.theme, ...(profile.theme || {}) },
+    };
+  },
   getStorefrontSettings: () => liveStorefrontSettings,
   getShippingMethods: () => liveShippingMethods,
-  getBanners: () => liveBanners.filter(banner=>banner.is_active===1||banner.is_active===true),
+  getBanners: () => liveBanners.map((banner: any) => ({
+    ...banner,
+    image: banner.image ?? banner.image_path ?? "",
+    actionLabel: banner.actionLabel ?? banner.action_label ?? "",
+    enabled: banner.enabled ?? banner.is_active ?? true,
+  })).filter((banner: any) => banner.enabled === 1 || banner.enabled === true),
   getNavigation: (): NavItem[] => navigation,
   getMobileQuickNav: () => mobileQuickNav,
   getFooter: (): FooterData => ({ ...footer, about: liveStorefrontSettings.store_profile?.tagline || footer.about }),
