@@ -58,6 +58,21 @@ jobs:
           fi
           grep -qi '^location: https://wild-feather-fb5a.cloudflareaccess.com/' "$api_headers"
           rm -f "$api_headers"
+          preflight_headers="$(mktemp)"
+          preflight_status="$(curl -sS -X OPTIONS -D "$preflight_headers" -o /dev/null -w '%{http_code}' \
+            "https://pc-faster-store-preview-api.mmqb2002-04f.workers.dev/api/v1/admin/bootstrap" \
+            -H 'Origin: https://pc-faster-storefront-preview.mmqb2002-04f.workers.dev' \
+            -H 'Access-Control-Request-Method: POST' \
+            -H 'Access-Control-Request-Headers: content-type')"
+          if [[ "$preflight_status" != "204" ]]; then
+            echo "Owner bootstrap CORS preflight failed (HTTP $preflight_status)"
+            cat "$preflight_headers"
+            exit 1
+          fi
+          grep -qi '^access-control-allow-origin: https://pc-faster-storefront-preview.mmqb2002-04f.workers.dev' "$preflight_headers"
+          grep -qi '^access-control-allow-credentials: true' "$preflight_headers"
+          grep -qi '^access-control-allow-methods: .*POST' "$preflight_headers"
+          rm -f "$preflight_headers"
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
       - name: Install Chromium for real-browser Preview regression test
