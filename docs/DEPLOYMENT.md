@@ -1,133 +1,89 @@
-# انتشار و وضعیت استقرار PC FASTER
+# PC FASTER — Preview deployment and environment status
 
-## محیط‌ها و مرزبندی داده
+Audit date: 2026-12-29. All new code work remains isolated to `cloudflare-development` and Preview. Production has not been modified.
 
-| محیط | فروشگاه | API | پایگاه داده |
+## Environment boundary
+
+| Environment | Storefront Worker | API Worker | Database |
 |---|---|---|---|
 | Preview | `pc-faster-storefront-preview` | `pc-faster-store-preview-api` | `pc-faster-store-preview-db` |
 | Production | `pc-faster-storefront` | `pc-faster-store-api` | `pc-faster-store-db` |
 
-Preview و Production از Worker، Service Binding و D1 مستقل استفاده می‌کنند. تمام اصلاحات این مجموعه فقط روی شاخه `cloudflare-development` و منابع Preview اعمال شده‌اند. Production تغییر نکرده است.
+Preview and Production use independent Workers, service bindings and D1 databases.
 
-## نشانی‌های Preview
+## Preview URLs
 
-- فروشگاه: https://pc-faster-storefront-preview.mmqb2002-04f.workers.dev/
-- پنل مدیریت: https://pc-faster-storefront-preview.mmqb2002-04f.workers.dev/admin
-- راه‌اندازی اولین مالک: https://pc-faster-storefront-preview.mmqb2002-04f.workers.dev/admin/setup
-- سلامت درگاه فروشگاه و API: https://pc-faster-storefront-preview.mmqb2002-04f.workers.dev/healthz
-- دسته‌بندی‌ها: https://pc-faster-storefront-preview.mmqb2002-04f.workers.dev/api/v1/categories
-- محصولات عمومی تأییدشده: https://pc-faster-storefront-preview.mmqb2002-04f.workers.dev/api/v1/products
-- تنظیمات و محتوای عمومی: https://pc-faster-storefront-preview.mmqb2002-04f.workers.dev/api/v1/storefront
+- Storefront: https://pc-faster-storefront-preview.mmqb2002-04f.workers.dev/
+- Admin: https://pc-faster-storefront-preview.mmqb2002-04f.workers.dev/admin
+- First Owner setup: https://pc-faster-storefront-preview.mmqb2002-04f.workers.dev/admin/setup
+- Health: https://pc-faster-storefront-preview.mmqb2002-04f.workers.dev/healthz
+- Categories: https://pc-faster-storefront-preview.mmqb2002-04f.workers.dev/api/v1/categories
+- Products: https://pc-faster-storefront-preview.mmqb2002-04f.workers.dev/api/v1/products
+- Storefront data: https://pc-faster-storefront-preview.mmqb2002-04f.workers.dev/api/v1/storefront
 
-## وضعیت فعلی انتشار Preview
+## Currently active Cloudflare versions
 
-### Storefront Worker
+### Storefront Preview Worker
 
-- نسخه فعال: **28**
-- Version ID: `bdcdef97-ace9-4f68-9cb9-af3d36fd3a59`
-- Deployment ID: `77a6b5d3-1eef-4d67-96a7-37db7b12c718`
-- ترافیک فعال نسخه: 100%
-- Bindingها: `ASSETS` و Service Binding با نام `API` به `pc-faster-store-preview-api`
-- پیکربندی Static Assets شامل SPA fallback و اجرای Worker برای مسیرهای برنامه است؛ تصاویر JPG و فونت‌های WOFF2 برای تحویل مستقیم فایل استاتیک مستثنا هستند.
-- Manifest شامل 72 مسیر است و با فایل‌های واقعی `frontend/dist` همگام شده است. فایل‌های تازه‌ی Build با هش 16 بایت نخست SHA-256 ثبت و با فیلدهای Base64 مطابق مستندات رسمی آپلود شده‌اند؛ توکن تکمیل آخرین دسته به نسخه‌ی 28 متصل شده است.
-
-### API Worker
-
-- نسخه فعال: **26**
-- Version ID: `5af297eb-c08f-47e2-a9d3-79409e4e7bd2`
-- Deployment ID: `fc762493-6c26-47f8-a147-e1f154cf45d1`
-- ترافیک فعال نسخه: 100%
-- فقط به D1 مخصوص Preview متصل است.
-- بررسی امضای Cloudflare Access JWT از طریق JWKS، issuer، audience، زمان اعتبار و ایمیل دقیق مالک انجام می‌شود.
-- مقدار خام رمز عبور ذخیره نمی‌شود؛ رمز با PBKDF2-SHA256 و salt تصادفی هش می‌شود.
-
-## راه‌اندازی اولین مالک
-
-1. مسیر `/admin/setup` را باز کنید.
-2. ورود Cloudflare Access با OTP ایمیل برای `mmqb2002@gmail.com` را تکمیل کنید.
-3. نام مالک و رمز عبور حداقل 16 کاراکتری را وارد و رمز را تکرار کنید.
-4. پس از ساخت مالک، از `/admin` با همان ایمیل و رمز وارد شوید.
-
-دیگر نیازی به ساخت یا کپی توکن دستی نیست و Secret با نام `BOOTSTRAP_TOKEN` استفاده نمی‌شود. صفحه و endpoint ساخت مالک از مبدأ یکسان استفاده می‌کنند. Access هر دو مسیر را محافظت می‌کند و API امضای JWT را مستقل از مرورگر اعتبارسنجی می‌کند. قفل D1 به‌صورت اتمیک فقط یک بار اجازه‌ی ایجاد مالک می‌دهد.
-
-وضعیت آخرین بررسی D1 پیش از ساخت مالک:
-- حساب `mmqb2002@gmail.com` هنوز وجود نداشت.
-- نقش `super-admin` برای آن ایمیل وجود نداشت.
-- نشانگر قفل `admin_bootstrap_used` هنوز ثبت نشده بود.
-
-بنابراین تلاش ناموفق قبلی حساب نیمه‌کاره نساخته و راه‌اندازی اولیه همچنان قابل انجام است. ایجاد حساب تا زمانی که مالک فرم را با موفقیت ارسال نکند، انجام‌شده محسوب نمی‌شود.
-
-## اصلاحات کارایی و بارگذاری
-
-- Providerهای احراز هویت مشتری و Store برای مسیرهای `/admin/*` اجرا نمی‌شوند.
-- صفحه‌های ادمین، راه‌اندازی مالک، محصول، فروشگاه، حساب، سبد، پرداخت و محتوای داخلی به‌صورت lazy-loaded بارگیری می‌شوند.
-- مؤلفه Three.js فقط هنگام درخواست بخش سه‌بعدی دریافت می‌شود.
-- حجم خام فایل JavaScript ورودی صفحه اصلی در Build جدید از حدود 185 KB به حدود 105 KB کاهش یافت.
-- پوسته‌ی فروشگاه دیگر برای دریافت هم‌زمان کاتالوگ پشت لودینگ تمام‌صفحه متوقف نمی‌شود؛ خطای API نیز به‌صورت وضعیت قابل‌مشاهده با امکان تلاش مجدد نمایش داده می‌شود.
-- مسیرهای مدیریتی و API در `robots.txt` از خزش عادی موتورهای جست‌وجو مستثنا شده‌اند.
-
-## داده‌های عمومی و آماده‌سازی فروش
-
-کاتالوگ عمومی در حال حاضر محصول واقعیِ تأییدشده‌ای برای نمایش ندارد. پیام خالی بودن کاتالوگ در صفحه‌ی اصلی به همین علت است و خطای بارگذاری محسوب نمی‌شود. محصولات نمونه با وضعیت demo از فروش عمومی و checkout واقعی کنار گذاشته شده‌اند؛ آن‌ها را صرفاً برای پر کردن ظاهر فروشگاه واقعی نکنید.
-
-پیش از فعال‌سازی فروش واقعی باید اطلاعات واقعی محصول، مشخصات، قیمت، موجودی، تصاویر مجاز، بنرها و بخش‌های صفحه اصلی منتشر شوند. تنظیمات حساب بانکی/پرداخت، روش‌های ارسال با هزینه واقعی و اطلاعات فروشگاه نیز باید از پنل تکمیل شوند. هیچ قیمت، شماره حساب، هزینه ارسال یا اعتبار پرداختی نباید حدس زده شود.
-
-Cloudflare R2 در این نسخه فعال نیست. جریان فعلی رسید پرداخت مبتنی بر رکوردهای D1 است؛ نباید ذخیره‌سازی R2 را فعال‌شده معرفی کرد.
-
-## تست و تأیید پس از انتشار Preview v32
-
-آخرین اجرای کامل موفق GitHub Actions پس از فعال‌سازی نسخه 32:
-- Run ID: `52402826632`
-- لینک: https://github.com/i-mahdi2002/pc-faster-cloudflare/actions/runs/52402826632
-- تست‌های Worker و CSRF پنل مدیریت
-- HTTP smoke tests شامل Health، دسته‌بندی، محصولات، تنظیمات فروشگاه و محافظت Cloudflare Access
-- TypeScript typecheck و Vite production build
-- تست MIME و SPA routing
-- تست واقعی Chromium روی Preview v32
-
-نتیجه‌ی تست مرورگر:
-- عنوان و محتوای اصلی PC FASTER در مرورگر رندر شد.
-- درخواست‌های HTML، JavaScript، CSS، فونت‌ها و APIهای عمومی با پاسخ 200 دریافت شدند.
-- 31 عنصر تصویر پس از بارگذاری lazy بررسی شدند؛ هر 31 تصویر با `naturalWidth > 0` decode شدند و تصویر خراب صفر بود.
-- درخواست‌های ناموفق مرورگر صفر بود.
-- درخواست `/api/v1/customer/me` با وضعیت 401 برای بازدیدکننده‌ی بدون نشست، رفتار طبیعی احراز هویت است.
-- فرم ورود پنل مدیریت در تست Chromium حدود 1070 میلی‌ثانیه زمان برد تا آماده شود؛ این اندازه‌گیری برای نشست بدون ورود مدیر است.
-
-## آخرین انتشار استاتیک Preview
-
-- Worker: `pc-faster-storefront-preview`
-- نسخه فعال: **32**
-- Version ID: `e573651e-670d-46cb-9606-6cd5b7e7c1c73`
+- Active version: v32
+- Version ID: `e573651e-670d-46cb-9606-cd5b7e7c1c73`
 - Deployment ID: `deea6b8d-0578-4913-bc68-275299472824`
-- سهم ترافیک نسخه: 100٪
-- API binding: `pc-faster-store-preview-api`
-- D1 و Worker مربوط به Production تغییر نکرده‌اند.
+- Traffic: 100%
+- Active deployment annotation references commit `898758756379dd04a6639b2598e3d59cc7117e4d`.
+- Assets binding: `ASSETS`.
+- API service binding: `API` → `pc-faster-store-preview-api`.
 
-Manifest استاتیک از خروجی دقیق `frontend/dist` با 72 ورودی ساخته می‌شود. هش هر فایل با فرمول Cloudflare direct upload یعنی SHA-256 از Base64 محتوای فایل به‌همراه پسوند فایل، کوتاه‌شده به 32 رقم هگز، تولید می‌شود. فایل‌ها با upload session به Worker نسخه جدید متصل می‌شوند؛ این فرایند از جدا شدن HTML از فایل‌های JS/CSS و assetهای تصویر جلوگیری می‌کند.
+### API Preview Worker
 
-## وضعیت واقعی تصاویر و کاتالوگ
+- Active version ID: `5af297eb-c08f-47e2-a9d3-79409e4e7bd2`
+- Deployment ID: `fc762493-6c26-47f8-a147-e1f154cf45d1`
+- Traffic: 100%
+- D1 binding points to the Preview database.
 
-- در D1 تعداد 43 محصول نمونه و 43 رکورد تصویر مرتبط وجود دارد؛ همه‌ی محصولات با `is_demo=1` علامت‌گذاری شده‌اند.
-- API عمومی عمداً محصولات demo را منتشر نمی‌کند؛ در نتیجه در حال حاضر تعداد محصولات واقعی قابل نمایش در فروشگاه صفر است. تصاویر محصولات نمونه نباید به‌عنوان کالای واقعی به مشتری نشان داده شوند.
-- تصویرهای ثابت صفحه اصلی در آزمون مرورگر سالم‌اند. تصاویر دسته‌بندی اکنون در صورت وجود مقدار معتبر در D1، بر تصویر پیش‌فرض محلی اولویت دارند.
-- بخش‌های محصولی که هیچ محصول عمومی ندارند مخفی می‌شوند تا فضای خالی شبیه خطای بارگذاری ایجاد نکنند.
-- timeout درخواست‌های bootstrap اکنون به‌جای متن مبهم `signal is aborted without reason`، مسیر API و پایان مهلت 15 ثانیه را مشخص می‌کند.
-- هنوز endpoint و رابط آپلود واقعی تصویر محصول در پنل پیاده‌سازی نشده است. Cloudflare R2 در حساب فعال نیست و درخواست API برای فهرست bucketها نشان داد ابتدا باید R2 از داشبورد حساب فعال شود. تا آن زمان مسیرهای تصویر D1 صرفاً ارجاع به فایل‌های موجود هستند، نه ذخیره‌سازی فایل آپلودشده‌ی جدید.
-- برای فروش واقعی باید ابتدا R2 فعال و سپس media upload، مدیریت تصویر در فرم محصول، ذخیره‌ی کلید فایل در D1 و نمایش آن در فروشگاه پیاده‌سازی شود. محصولات نمونه نباید برای پر کردن فروشگاه عمومی فعال شوند.
+The active storefront version is older than the current development branch changes. Do not describe the new fixes as deployed.
 
-نسخه 21 برای بازگشت کامل مناسب نیست؛ صفحه Bootstrap آن از روش قدیمی توکن دستی استفاده می‌کند و بازگرداندن آن، خطای ساخت اولین مالک را دوباره ایجاد می‌کند. مبنای طراحی همچنان سورس اصلی `i-mahdi2002/pc-faster` است؛ تغییرات Cloudflare باید محدود به اتصال داده، امنیت و بارگذاری باقی بمانند.
+## CI and release pipeline
 
-## Production
+GitHub Actions currently:
+- Runs Worker tests, Preview HTTP smoke tests, TypeScript typecheck and Vite production build.
+- Generates the exact Workers Static Assets manifest from `frontend/dist`.
+- Commits the build output to the development branch.
+- Tests the new build locally in Chromium (newly added gate) and separately tests the already deployed Preview URL.
+- Uploads build and screenshot artifacts.
 
-نشانی قدیمی Production:
-https://pc-faster-storefront.mmqb2002-04f.workers.dev/
+**The workflow does not upload/activate a new Cloudflare Worker version or Static Assets bundle.** Build success and Preview deployment are not the same. A future deployment step must upload the generated assets, create a Worker version retaining all current bindings/settings, activate it only on Preview and then verify the active deployment. Do not add a Production deploy step to this workflow.
 
-این Worker از نسخه Preview مستقل است. در ممیزی سورس استقرار فعلی Production، درگاه قدیمی فایل HTML را به‌تنهایی برمی‌گرداند و مسیر تحویل درست فایل‌های JS/CSS استاتیک در آن تأیید نشد. بنابراین فعلاً نباید آن را نسخه‌ی سالم و آماده‌ی استفاده معرفی کرد. Production عمداً تغییر داده نشده است؛ انتشار امن آن نیازمند برنامه‌ی جداگانه، تست و مجوز صریح است.
+## First Owner provisioning
 
-## قواعد انتشار
+The first Owner setup is protected by Cloudflare Access:
+- Access organization domain: `wild-feather-fb5a.cloudflareaccess.com`.
+- Only the configured Owner identity is allowed.
+- Owner completes OTP through `/admin/setup`, chooses a password of at least 16 characters, and submits the form.
+- API verifies the signed Access JWT (signature/JWKS, issuer, audience, expiry and exact email) before atomic first-owner creation.
 
-- فقط روی شاخه `cloudflare-development` و منابع Preview ادامه دهید.
-- Preview را به D1 مربوط به Production متصل نکنید.
-- داده نمونه را به Production منتقل نکنید.
-- Secret، API token، JWT و رمز را در Git یا مستندات قرار ندهید.
-- بعد از هر انتشار، لینک فروشگاه و پنل مدیریت Preview را برای بررسی دستی ارائه دهید.
+Owner creation has not been confirmed. Do not assume a usable Super Admin exists until the form succeeds. Never place passwords, JWTs or bootstrap credentials in Git, documentation or chat.
+
+## Preview data readiness
+
+Read-only D1 checks on 2026-12-29 found:
+- 43 products, all demo; zero verified public products.
+- 16 active categories and 23 active brands.
+- 43 image records, but no specs/attributes, variants or warranties.
+- No store profile or bank-transfer configuration.
+- Three banners, all inactive; four CMS pages, none published.
+- Zero navigation rows.
+- One active coordination-only shipping method with zero displayed price.
+- Zero orders.
+
+The public shop being empty is expected from this data state. Do not activate demo products to make it look populated. Checkout must stay blocked until verified product, bank and shipping details are configured.
+
+## Changes and deployments during this audit
+
+Source fixes have been committed to `cloudflare-development`, including explicit product demo state, price mapping, product specifications/variant stock hydration, product pagination, managed homepage fallback removal, dynamic Header settings/banner mapping and documentation corrections. The source branch is newer than active Preview v32. No Cloudflare deployment was performed during this audit.
+
+## Release rules
+
+- Only deploy to Preview after source tests pass.
+- Preserve the existing `ASSETS`, API service binding and SPA configuration.
+- Never point Preview at Production D1.
+- Production changes require a separate explicit request and acceptance gate.
