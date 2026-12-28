@@ -123,7 +123,7 @@ export async function hydrateCatalogFromApi(): Promise<boolean> {
         contentMode: record.contentMode || (record.is_demo ? "demo" : "verified"),
       };
     });
-    if (productRows.length) products.splice(0, products.length, ...productRows);
+    products.splice(0, products.length, ...productRows);
     catalogApiConnected = true;
     return true;
   } catch {
