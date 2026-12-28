@@ -300,7 +300,8 @@ async function productBySlug(env, slug) {
     "SELECT p.*,c.name AS category_name,c.slug AS category_slug,b.name AS brand_name,b.slug AS brand_slug," +
     "(SELECT COALESCE(SUM(i.quantity-i.reserved_quantity),0) FROM inventories i WHERE i.product_id=p.id) AS stock_quantity," +
     "(SELECT json_group_array(json_object('id',x.id,'path',x.path,'alt',x.alt,'position',x.position,'is_primary',x.is_primary)) FROM (SELECT * FROM product_images WHERE product_id=p.id ORDER BY is_primary DESC,position) x) AS images_json," +
-    "(SELECT json_group_array(json_object('id',v.id,'sku',v.sku,'name',v.name,'attributes',json(v.attributes_json),'price_delta_toman',v.price_delta_toman,'is_active',v.is_active)) FROM product_variants v WHERE v.product_id=p.id AND v.is_active=1) AS variants_json," +
+    "(SELECT json_group_array(json_object('id',v.id,'sku',v.sku,'name',v.name,'attributes',json(v.attributes_json),'price_delta_toman',v.price_delta_toman,'is_active',v.is_active,'stock_quantity',(SELECT COALESCE(SUM(i.quantity-i.reserved_quantity),0) FROM inventories i WHERE i.variant_id=v.id))) FROM product_variants v WHERE v.product_id=p.id AND v.is_active=1) AS variants_json," +
+    "(SELECT json_group_array(json_object('label',a.name,'value',av.value)) FROM product_attribute_values pav JOIN attribute_values av ON av.id=pav.attribute_value_id JOIN attributes a ON a.id=av.attribute_id WHERE pav.product_id=p.id) AS specs_json," +
     "(SELECT json_group_array(json_object('code',w.code,'label',w.label,'months',w.months,'price_delta_toman',w.price_delta_toman)) FROM product_warranties w WHERE w.product_id=p.id AND w.is_active=1) AS warranties_json " +
     "FROM products p LEFT JOIN categories c ON c.id=p.category_id LEFT JOIN brands b ON b.id=p.brand_id WHERE p.slug=? AND p.status='active' AND p.deleted_at IS NULL AND p.is_demo=0 LIMIT 1"
   ).bind(slug).first();
