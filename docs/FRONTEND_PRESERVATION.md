@@ -1,19 +1,31 @@
-# قرارداد حفظ فرانت‌اند
+# Frontend preservation contract
 
-فرانت‌اند فعلی PC FASTER با حساسیت بالا طراحی شده و مرجع محصول است.
+The original PC FASTER frontend is the design authority. No redesign or visual changes are allowed unless the user explicitly authorizes them.
 
-## مواردی که نباید بدون ضرورت تغییر کنند
-- ساختار RTL، ترتیب اجزا، مسیرها و رفتار Hash Router.
-- پالت هویت زغالی و بنفش، قرمز مرجانی CTA خرید، و سطوح روشن محدود به صفحات فروش/حساب/سبد.
-- فونت Vazirmatn، اندازه و وزن نوشته‌ها، ریتم فاصله‌گذاری و شعاع گوشه‌ها.
-- تصاویر محلی، ترتیب گالری، کارت‌ها، فیلترهای دوطرفه قیمت، فیلتر برند و مشخصات فنی.
-- انیمیشن‌ها و تعاملات اجزای موجود.
+## Source preservation
 
-## تغییرات مجاز
-تنها اصلاح‌های کوچک و ضروری امنیت، دسترس‌پذیری، کارایی، باگ واضح یا اتصال به API مجاز است. اصلاحات باید تا حد امکان بدون تغییر CSS/DOM ظاهری انجام شوند.
+- `frontend/src/**` on `cloudflare-development` was compared with the original snapshot in `main`.
+- No frontend source file differences remain.
+- The only additional path under `frontend/ ` is the generated production artifact `frontend/dist/index.html`.
+- Original React pages, components, styles, local images, type definitions and data-provider source remain unchanged.
 
-## روش اتصال داده
-مرز داده در `frontend/src/data/index.ts` قرار دارد. درخواست‌های API و تبدیل DTO باید در لایه داده/API پیاده شوند؛ کامپوننت‌ها نباید مستقیماً به ساختار خام D1 وابسته شوند.
+## Preserve
 
-## معیار تصویری
-هر تغییر باید با نسخه اصلی در عرض‌های موبایل و دسکتاپ مقایسه شود: Header، Home، Shop، Product Detail، Cart، Checkout، Account و Admin. اگر آزمون تصویری اجرا نشده، نباید ادعای برابری پیکسلی یا حفظ کامل ظاهر ثبت شود.
+- RTL direction, component order, Hash Router and existing paths.
+- Brand palette, typography, Vazirmatn fonts, text scale, spacing and border radii.
+- Local images, product cards, gallery order, filters, animations and interactions.
+- Existing cart/account/admin layout and copy.
+
+## Hosting/API integration
+
+The Vite build uses same-origin `/api/v1`. The deployed storefront gateways forward `/api/*` and `/sanctum/*` to separate API Workers. This integration is implemented in the Cloudflare gateway, not by editing React pages/components.
+
+The original local data provider remains active in the frontend. The public D1 APIs exist at the same origin, but dynamic catalog hydration was intentionally not added because it would require changing the frontend data layer.
+
+## TypeScript baseline
+
+The original source reports four TypeScript diagnostics in `AdminPage.tsx`, `SectionsA.tsx`, `FilterableProductGrid.tsx` and `store.tsx`. They are left visible and unchanged; CI treats the typecheck as a non-blocking diagnostic while requiring the Vite production build to complete.
+
+## Visual acceptance
+
+No claim of pixel-perfect browser verification is made until the site is opened and compared at mobile and desktop widths. Required pages: Header, Home, Shop, Product Detail, Cart, Checkout, Account and Admin.
