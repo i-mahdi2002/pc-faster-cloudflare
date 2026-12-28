@@ -56,6 +56,29 @@ function json(data, status = 200) {
 
 function securityHeaders(headers) {
   const next = new Headers(headers);
+
+  // GitHub raw-content responses can include a restrictive CSP containing
+  // "sandbox". Forwarding that policy would disable scripts for this HTML app.
+  // Remove origin-owned CSP headers and apply a policy for this same-origin SPA.
+  next.delete("Content-Security-Policy");
+  next.delete("Content-Security-Policy-Report-Only");
+  next.set(
+    "Content-Security-Policy",
+    [
+      "default-src 'self'",
+      "base-uri 'self'",
+      "object-src 'none'",
+      "frame-ancestors 'self'",
+      "script-src 'self' 'unsafe-inline'",
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data: blob: https:",
+      "font-src 'self' data:",
+      "connect-src 'self' https:",
+      "worker-src 'self' blob:",
+      "media-src 'self' blob: https:",
+      "form-action 'self' https:",
+    ].join("; ")
+  );
   next.set("X-Content-Type-Options", "nosniff");
   next.set("Referrer-Policy", "strict-origin-when-cross-origin");
   next.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
