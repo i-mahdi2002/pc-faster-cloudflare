@@ -87,7 +87,7 @@ async function csrf(request, env) {
   const cookieToken = cookieValue(request, CSRF_COOKIE);
   const headerToken = request.headers.get("X-XSRF-TOKEN");
   if (!cookieToken || !headerToken || cookieToken.length < 32 || headerToken !== cookieToken) return false;
-  const sessionToken = cookieValue(request, SESSION_COOKIE);
+  const sessionToken = cookieValue(request, SESSION_COOKIE) || cookieValue(request, "pcf_customer_session");
   if (!sessionToken) return true;
   const tokenHash = await sha256(sessionToken);
   const row = await env.DB.prepare(
@@ -96,8 +96,8 @@ async function csrf(request, env) {
   return !!row && row.csrf_token_hash === await sha256(cookieToken);
 }
 
-async function currentUser(request, env) {
-  const token = cookieValue(request, SESSION_COOKIE);
+async function currentUser(request, env, cookieName = SESSION_COOKIE) {
+  const token = cookieValue(request, cookieName);
   if (!token) return null;
   const tokenHash = await sha256(token);
   const session = await env.DB.prepare(
@@ -298,48 +298,45 @@ async function preferences(request, env, method, scope) {
   return json({personal:JSON.parse(prefs)});
 }
 
-async function handle(request, env) {
-  if (!env.DB) return json({message:"پیکربندی دیتابیس Worker ناقص است."},500);
-  const url = new URL(request.url);
-  if (url.pathname === "/healthz" || url.pathname === "/api/v1/health") {
-    const row=await env.DB.prepare("SELECT COUNT(*) AS tables_count FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").first();
-    return json({ok:true,service:"pc-faster-store-api",database:"connected",tables:Number(row?.tables_count||0),timestamp:new Date().toISOString()});
+
+async function customerAuthRoutes(request, env, path) {
+  const method = request.method;
+  if (path === "/customer/register" && method === "POST") {
+    if (!await csrf(request, env)) return json({ message: "درخواست از نظر CSRF معتبر نیست." }, 419);
+    const d = await bodyJson(request);
+    const name = String(d.name || "").trim();
+    const email = String(d.email || "").trim().toLowerCase();
+    const password = String(d.password || "");
+    if (name.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 10 || password.length > 200) return json({ message: "نام، ایمیل معتبر و رمز عبور حداقل ۱۰ کاراکتری الزامی است." }, 422);
+    const exists = await env.DB.prepare("SELECT id FROM users WHERE email=? COLLATE NOCASE").bind(email).first();
+    if (exists) return json({ message: "این ایمیل قبلاً ثبت شده است." }, 409);
+    const salt = randomToken(16), iterations = 150000;
+    const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+    const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: Uint8Array.from(salt.match(/.{2}/g), x => parseInt(x, 16)), iterations, hash: "SHA-256" }, key, 256);
+    const hash = Array.from(new Uint8Array(bits), b => b.toString(16).padStart(2, "0")).join("");
+    const user = await env.DB.prepare("INSERT INTO users(name,email,password_hash,is_active) VALUES(?,?,?,1)").bind(name,email,"pbkdf2$"+iterations+"$"+salt+"$"+hash).run();
+    const userId = Number(user.meta.last_row_id);
+    await env.DB.prepare("INSERT INTO customer_profiles(user_id,first_name) VALUES(?,?)").bind(userId,name).run();
+    return customerSessionResponse(request,env,{id:userId,name,email,is_active:1});
   }
-  if (url.pathname === "/sanctum/csrf-cookie") {
-    const token=cookieValue(request,CSRF_COOKIE)||randomToken();
-    const headers=new Headers({"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"});
-    headers.append("Set-Cookie",cookie(CSRF_COOKIE,token,{maxAge:60*60*24}));
-    return new Response(JSON.stringify({csrf_token:token}),{status:200,headers});
-  }
-  if (url.pathname.startsWith("/api/v1/")) {
-    if (request.method === "GET" && url.pathname === "/api/v1/categories") return json(await categoryTree(env,false));
-    if (request.method === "GET" && url.pathname === "/api/v1/products") return json(await publicProducts(url,env));
-    if (request.method === "GET" && url.pathname.startsWith("/api/v1/products/")) {
-      const product=await productBySlug(env,decodeURIComponent(url.pathname.slice("/api/v1/products/".length)));
-      return product?json(product):json({message:"محصول پیدا نشد."},404);
-    }
-    const path=url.pathname.replace("/api/v1","");
-    if(path==="/auth/login" && request.method==="POST"){
-      if(!await csrf(request,env))return json({message:"درخواست از نظر CSRF معتبر نیست. صفحه را تازه‌سازی کنید."},419);
-      const data=await bodyJson(request);
-      const email=String(data.email||"").trim().toLowerCase(), password=String(data.password||"");
-      if(!email||!password||password.length>1024)return json({message:"ایمیل یا رمز عبور معتبر نیست."},422);
-      const user=await env.DB.prepare("SELECT id,name,email,password_hash,is_active FROM users WHERE email=? COLLATE NOCASE AND deleted_at IS NULL LIMIT 1").bind(email).first();
-      // Password verification is implemented with PBKDF2 hashes; plaintext passwords are never stored.
-      let valid=false;
-      if(user?.password_hash){
-        const p=String(user.password_hash).split("$");
-        if(p.length===4 && p[0]==="pbkdf2"){
-          const iterations=Number(p[1]), salt=Uint8Array.from(p[2].match(/.{1,2}/g)||[],x=>parseInt(x,16));
-          const expected=p[3], key=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]);
-          const derived=await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations,hash:"SHA-256"},key,256);
-          const actual=Array.from(new Uint8Array(derived),b=>b.toString(16).padStart(2,"0")).join("");
-          valid=actual.length===expected.length && actual===expected;
-        }
+  if (path === "/customer/login" && method === "POST") {
+    if (!await csrf(request, env)) return json({ message: "درخواست از نظر CSRF معتبر نیست." }, 419);
+    const d = await bodyJson(request), identity = String(d.identity || d.email || "").trim().toLowerCase(), password = String(d.password || "");
+    if (!identity || !password || password.length > 200) return json({ message: "اطلاعات ورود معتبر نیست." }, 422);
+    const user = await env.DB.prepare("SELECT id,name,email,password_hash,is_active FROM users WHERE email=? COLLATE NOCASE AND deleted_at IS NULL").bind(identity).first();
+    let valid = false;
+    if (user && toBool(user.is_active)) {
+      const p = String(user.password_hash || "").split("$"), iterations = Number(p[1]);
+      if (p.length === 4 && p[0] === "pbkdf2" && Number.isInteger(iterations) && iterations >= 10000 && iterations <= 1000000) {
+        const salt = Uint8Array.from(p[2].match(/.{2}/g) || [], x => parseInt(x,16));
+        const key = await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]);
+        const bits = await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations,hash:"SHA-256"},key,256);
+        const actual = Array.from(new Uint8Array(bits),b=>b.toString(16).padStart(2,"0")).join("");
+        valid = actual.length === p[3].length && actual === p[3];
       }
-      const identityHash=await sha256(email), ipHash=await sha256(request.headers.get("CF-Connecting-IP")||"unknown");
-      const cutoff=new Date(Date.now()-15*60*1000).toISOString();
-      const hits=await env.DB.prepare("SELECT COUNT(*) AS hits FROM login_attempts WHERE identity_hash=? AND ip_hash=? AND succeeded=0 AND attempted_at>?").bind(identityHash,ipHash
+    }
+    const ih = await sha256(identity), ip = await sha256(request.headers.get("CF-Connecting-IP") || "unknown");
+    const cutoff =
 
 --- TRUNCATED ---
-Response was ~7,219 tokens (limit: 6,000). Use more specific queries to reduce response size.
+Response was ~8,756 tokens (limit: 6,000). Use more specific queries to reduce response size.
