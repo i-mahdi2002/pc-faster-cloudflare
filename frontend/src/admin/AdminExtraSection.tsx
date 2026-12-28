@@ -31,7 +31,7 @@ export function AdminExtraSection({section}:{section:Section}){
    else if(section==="discounts"){const r:any=await apiRequest("/admin/coupons");setRows(r.data||[]);}
    else if(section==="content"){const path=contentTab==="banners"?"/admin/banners":"/admin/content/pages";const r:any=await apiRequest(path);setRows(r.data||[]);}
    else if(section==="homepage"){const r:any=await apiRequest("/admin/homepage-sections");setHomepageJson(JSON.stringify(r.data||[],null,2));setRows([]);}
-   else if(section==="store"){const r:any=await apiRequest("/admin/store-settings");setStoreSettings(v=>({...v,...(r.settings||{}),store_profile:{...v.store_profile,...(r.settings?.store_profile||{})},bank_transfer:{...v.bank_transfer,...(r.settings?.bank_transfer||{})}}));setRows([]);}
+   else if(section==="store"){const r:any=await apiRequest("/admin/store-settings");setStoreSettings((v:any)=>({...v,...(r.settings||{}),store_profile:{...v.store_profile,...(r.settings?.store_profile||{})},bank_transfer:{...v.bank_transfer,...(r.settings?.bank_transfer||{})}}));setRows([]);}
    else if(section==="shipping"){const r:any=await apiRequest("/admin/shipping-methods");setRows(r.data||[]);}
    else if(section==="admins"){const [a,r]:any[]=await Promise.all([apiRequest("/admin/admins"),apiRequest("/admin/roles")]);setRows(a.data||[]);setRoles(r.roles||[]);}
   }catch(e){setError(e instanceof Error?e.message:"دریافت اطلاعات ناموفق بود.");}

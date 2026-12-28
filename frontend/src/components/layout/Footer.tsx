@@ -31,12 +31,12 @@ export function Footer() {
             {s.contact.hours&&<li className="flex gap-2"><Clock size={16} className="mt-1 shrink-0 text-accent2" />{s.contact.hours}</li>}
           </ul>
           <div className="mt-5 flex gap-2">
-            {s.social.map((x) => (
+            {s.social.map((x:any) => (
               <a key={x.id} href={x.href} aria-label={x.label} title={x.label} className="flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-bg2 text-highlight transition hover:border-accent hover:bg-accent hover:text-white"><Icon name={x.icon} size={18} /></a>
             ))}
           </div>
         </div>
-        {f.columns.map((c) => (
+        {f.columns.map((c:any) => (
           <div key={c.title}>
             <h3 className="mb-4 text-sm font-extrabold text-highlight">{c.title}</h3>
             <ul className="space-y-2.5">{c.links.map((l) => <li key={l.label}><Link to={l.href} className="text-sm text-muted transition hover:text-white">{l.label}</Link></li>)}</ul>
