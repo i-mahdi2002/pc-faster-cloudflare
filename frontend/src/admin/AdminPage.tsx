@@ -1,19 +1,17 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import {
-  Activity, AlertCircle, Archive, Boxes, Check, ChevronDown, ChevronLeft, ChevronRight, Home,
+  Activity, AlertCircle, Archive, Boxes, Check, ChevronDown, ChevronLeft, ChevronRight,
   CircleHelp, Cpu, FolderTree, Gauge, LayoutDashboard, LifeBuoy, LoaderCircle, LogOut,
   Menu, Moon, Package, PanelRightClose, PanelRightOpen, Pencil, Plus,
   RefreshCw, Search, Settings, ShieldCheck, SlidersHorizontal, Sun, Tag, X, Zap,
-  ShoppingCart, Users, MessageSquare, FileBarChart, Monitor, LockKeyhole, Database, Store, Truck,
+  ShoppingCart, Users, MessageSquare, FileBarChart, Monitor, LockKeyhole, Database,
 } from "lucide-react";
 import {
   adminApi, ApiError, type BackendUser, type CategoryRecord, type Paginated, type ProductRecord,
 } from "@/lib/api/client";
 import "./admin.css";
-import { AdminExtraSection } from "./AdminExtraSection";
-import { PasswordChangeForm } from "@/components/ui/PasswordChangeForm";
 
-type Section = "overview" | "products" | "categories" | "settings" | "security" | "orders" | "inventory" | "customers" | "reviews" | "discounts" | "content" | "homepage" | "store" | "shipping" | "analytics" | "admins";
+type Section = "overview" | "products" | "categories" | "settings" | "orders" | "inventory" | "customers" | "reviews" | "discounts" | "content" | "analytics" | "admins";
 type Notice = { kind: "success" | "error" | "info"; text: string };
 type Preferences = { theme: "light" | "dark" | "system"; font_scale: "normal" | "large" | "largest"; density: "comfortable" | "compact"; accent: string; sidebar: "expanded" | "collapsed"; widgets: string[] };
 
@@ -22,7 +20,7 @@ const fa = (value: number) => new Intl.NumberFormat("fa-IR").format(value);
 const toman = (value: number | null | undefined) => `${fa(Number(value || 0))} تومان`;
 const flatten = (items: CategoryRecord[], depth = 0): Array<{ item: CategoryRecord; depth: number }> => items.flatMap(item => [{ item, depth }, ...flatten(item.children || [], depth + 1)]);
 const getDescendantIds = (node: CategoryRecord): number[] => [node.id, ...(node.children || []).flatMap(getDescendantIds)];
-const isAdmin = (user: BackendUser) => user.roles.some(role => ["super-admin", "catalog-manager", "order-manager", "inventory-manager", "content-manager"].includes(role.slug));
+const isAdmin = (user: BackendUser) => user.roles.some(role => ["super-admin", "catalog-manager", "order-manager"].includes(role.slug));
 const canManageCatalog = (user: BackendUser) => user.roles.some(role => ["super-admin", "catalog-manager"].includes(role.slug));
 const canManageSettings = (user: BackendUser) => user.roles.some(role => role.slug === "super-admin");
 const statusLabel = (status: ProductRecord["status"]) => ({ active: "فعال", draft: "پیش‌نویس", archived: "بایگانی‌شده" })[status];
@@ -31,15 +29,15 @@ const inputClass = "admin-field";
 
 const NAV_GROUPS = [
   { title: "مدیریت فروشگاه", items: [
-    ["overview", "نمای کلی", LayoutDashboard, true], ["orders", "سفارش‌ها", ShoppingCart, true],
+    ["overview", "نمای کلی", LayoutDashboard, true], ["orders", "سفارش‌ها", ShoppingCart, false],
     ["products", "محصولات", Package, true], ["categories", "دسته‌بندی‌ها", FolderTree, true],
-    ["inventory", "انبار و موجودی", Boxes, true], ["customers", "مشتریان", Users, true], ["shipping", "روش‌های ارسال", Truck, true],
+    ["inventory", "انبار و موجودی", Boxes, false], ["customers", "مشتریان", Users, false],
   ] },
   { title: "رشد و ارتباط", items: [
-    ["reviews", "دیدگاه‌ها و پرسش‌ها", MessageSquare, true], ["discounts", "تخفیف‌ها و کدها", Tag, true],
-    ["content", "محتوا و بنرها", Monitor, true], ["homepage", "مدیریت صفحه اصلی", Home, true], ["store", "اطلاعات فروشگاه و پرداخت", Store, true], ["analytics", "گزارش‌ها و تحلیل", FileBarChart, true],
+    ["reviews", "دیدگاه‌ها و پرسش‌ها", MessageSquare, false], ["discounts", "تخفیف‌ها و کدها", Tag, false],
+    ["content", "محتوا و بنرها", Monitor, false], ["analytics", "گزارش‌ها و تحلیل", FileBarChart, false],
   ] },
-  { title: "سیستم", items: [["admins", "مدیران و دسترسی‌ها", ShieldCheck, true], ["settings", "تنظیمات پنل", Settings, true], ["security", "امنیت حساب", LockKeyhole, true]] },
+  { title: "سیستم", items: [["admins", "مدیران و دسترسی‌ها", ShieldCheck, false], ["settings", "تنظیمات پنل", Settings, true]] },
 ] as const;
 
 function Login({ onLogin }: { onLogin: (user: BackendUser) => void }) {
@@ -58,12 +56,12 @@ function Login({ onLogin }: { onLogin: (user: BackendUser) => void }) {
       <div className="admin-login-brand"><span><Zap size={23} fill="currentColor"/></span><div><b>PC FASTER</b><small>مدیریت هوشمند فروشگاه</small></div></div>
       <div className="admin-login-kicker"><ShieldCheck size={15}/> دسترسی امن مدیران</div>
       <h1>ورود به پنل مدیریت</h1>
-      <p>با حساب مدیریتی تعریف‌شده در سامانه وارد شوید. دسترسی هر بخش بر اساس نقش‌ها و مجوزهای ثبت‌شده در سامانه بررسی می‌شود.</p>
+      <p>با حساب مدیریتی تعریف‌شده در سامانه وارد شوید. دسترسی هر بخش توسط مجوزهای Laravel بررسی می‌شود.</p>
       <label>ایمیل سازمانی<input className={inputClass} type="email" autoComplete="username" required value={email} onChange={event => setEmail(event.target.value)} dir="ltr" placeholder="admin@example.com"/></label>
       <label>رمز عبور<input className={inputClass} type="password" autoComplete="current-password" required value={password} onChange={event => setPassword(event.target.value)} dir="ltr" placeholder="••••••••••••"/></label>
       {error && <div className="admin-inline-error" role="alert"><AlertCircle size={16}/>{error}</div>}
       <button className="admin-btn primary admin-login-submit" disabled={busy}>{busy ? <LoaderCircle className="spin" size={17}/> : <LockKeyhole size={17}/>} ورود امن</button>
-      <div className="admin-login-security"><ShieldCheck size={15}/> نشست امن Worker · کوکی HttpOnly · محافظت CSRF</div>
+      <div className="admin-login-security"><ShieldCheck size={15}/> نشست امن Sanctum · کوکی HttpOnly · محافظت CSRF</div>
     </form>
   </div>;
 }
@@ -161,9 +159,7 @@ function AdminWorkspace({ user, onLogout }: { user: BackendUser; onLogout: () =>
     else if (section === "products") void loadProducts(productQuery, productPage);
   }, [catalogAccess, section, productQuery, productPage, loadProducts]);
   useEffect(() => { if (catalogAccess && (section === "overview" || section === "categories")) void loadCategories(); }, [catalogAccess, section, loadCategories]);
-  // Preferences are loaded only when the settings section is opened. They are
-  // not required to render the overview and should not delay initial admin use.
-  useEffect(() => { if (settingsAccess && section === "settings") void loadPreferences(); }, [settingsAccess, section, loadPreferences]);
+  useEffect(() => { if (settingsAccess && (section === "settings" || section === "overview")) void loadPreferences(); }, [settingsAccess, section, loadPreferences]);
   useEffect(() => { if (section !== "products") return; const timer = window.setTimeout(() => { setProductPage(1); setProductQuery(query.trim()); }, 320); return () => window.clearTimeout(timer); }, [query, section]);
 
   const navigate = (next: Section) => { setSection(next); setMobileMenu(false); if (next !== "products") setQuery(""); if (next === "products") { setProductQuery(""); setProductPage(1); setQuery(""); } };
@@ -208,12 +204,13 @@ function AdminWorkspace({ user, onLogout }: { user: BackendUser; onLogout: () =>
   };
 
   const supportedSection = section === "overview" || section === "products" || section === "categories" || section === "settings";
+  const unavailableText = "برای این ماژول در نسخه فعلی بک‌اند PC FASTER مسیر API تعریف نشده است. برای جلوگیری از نمایش داده ساختگی یا عملیات غیرواقعی، این بخش تا زمان ارائه API واقعی غیرفعال است.";
 
   return <div dir="rtl" className={`admin-app ${sidebarOpen ? "" : "admin-compact-sidebar"}`}>
     <aside className={`admin-sidebar ${sidebarOpen ? "" : "is-collapsed"} ${mobileMenu ? "mobile-open" : ""}`}>
       <div className="admin-brand"><div className="admin-brand-mark"><Zap size={21} fill="currentColor"/></div>{sidebarOpen && <div><b>PC FASTER</b><small>مدیریت فروشگاه</small></div>}<button className="admin-collapse" onClick={() => setSidebarOpen(value => { const next = !value; document.documentElement.dataset.pcfAdminSidebar = next ? "expanded" : "collapsed"; return next; })} aria-label="جمع یا باز کردن منو">{sidebarOpen ? <PanelRightClose size={18}/> : <PanelRightOpen size={18}/>}</button></div>
       <div className="admin-store-switch"><div className="admin-store-avatar"><Cpu size={18}/></div>{sidebarOpen && <><div><b>فروشگاه اصلی</b><small>محیط مدیریت</small></div><ChevronDown size={15}/></>}</div>
-      <nav className="admin-nav" aria-label="ناوبری مدیریت">{NAV_GROUPS.map(group => <div className="admin-nav-group" key={group.title}>{sidebarOpen && <div className="admin-nav-label">{group.title}</div>}{group.items.map(([id, label, Icon, supported]) => <button key={id} className={`admin-nav-item ${section === id ? "active" : ""} ${!supported ? "is-unavailable" : ""}`} onClick={() => navigate(id as Section)} title={!sidebarOpen ? `${label}${supported ? "" : " · رابط در انتظار تکمیل"}` : undefined}><Icon size={18}/>{sidebarOpen && <><span>{label}</span>{!supported && <LockKeyhole size={13}/>}</>}</button>)}</div>)}</nav>
+      <nav className="admin-nav" aria-label="ناوبری مدیریت">{NAV_GROUPS.map(group => <div className="admin-nav-group" key={group.title}>{sidebarOpen && <div className="admin-nav-label">{group.title}</div>}{group.items.map(([id, label, Icon, supported]) => <button key={id} className={`admin-nav-item ${section === id ? "active" : ""} ${!supported ? "is-unavailable" : ""}`} onClick={() => navigate(id as Section)} title={!sidebarOpen ? `${label}${supported ? "" : " · API موجود نیست"}` : undefined}><Icon size={18}/>{sidebarOpen && <><span>{label}</span>{!supported && <LockKeyhole size={13}/>}</>}</button>)}</div>)}</nav>
       {sidebarOpen && <div className="admin-sidebar-bottom"><div className="admin-help-card"><div className="admin-help-icon"><LifeBuoy size={19}/></div><b>راهنمای پنل</b><p>اتصال‌ها و قابلیت‌های فعال بر اساس API بک‌اند.</p><button onClick={() => showNotice("info", "برای مستندات فنی، فایل docs/ADMIN_PANEL.md را ببینید.")}>مشاهده راهنما <ChevronLeft size={14}/></button></div><div className="admin-sidebar-user"><div className="admin-user-avatar">{user.name.slice(0, 1)}</div><div><b>{user.name}</b><small>{user.roles.map(role => role.name).join("، ")}</small></div><button className="admin-icon-button" onClick={onLogout} aria-label="خروج امن"><LogOut size={17}/></button></div></div>}
     </aside>
 
@@ -226,8 +223,7 @@ function AdminWorkspace({ user, onLogout }: { user: BackendUser; onLogout: () =>
         {section === "products" && (catalogAccess ? <ProductsSection products={products} categories={flatCategories.map(row => row.item)} total={productTotal} page={productPage} lastPage={productLastPage} loading={productsLoading} error={productError} query={query} onPage={setProductPage} onEdit={setProductEditor} onArchive={product => void archiveProduct(product)} onRefresh={() => void loadProducts(productQuery, productPage)}/> : <NoAccess/>) }
         {section === "categories" && (catalogAccess ? <CategoriesSection flat={flatCategories} loading={categoriesLoading} error={categoryError} query={categoryQuery} onQuery={setCategoryQuery} onEdit={setCategoryEditor} onDelete={category => void deleteCategory(category)} onRefresh={() => void loadCategories()}/> : <NoAccess/>) }
         {section === "settings" && (settingsAccess ? <SettingsSection preferences={preferences} globalPreferences={globalPreferences} scope={preferenceScope} loading={preferencesLoading} saving={savingPreferences} error={preferencesError} onScope={setPreferenceScope} onChange={updatePreference} onSave={() => void savePrefs()}/> : <NoAccess/>) }
-        {section === "security" && <PasswordChangeForm variant="admin"/>}
-        {!supportedSection && <AdminExtraSection section={section as "orders" | "inventory" | "customers" | "reviews" | "discounts" | "content" | "homepage" | "store" | "shipping" | "analytics" | "admins"}/> }
+        {!supportedSection && <UnavailableSection title={activeTitle} description={unavailableText}/>}
 
         <footer className="admin-footer"><span>© PC FASTER · پنل مدیریت</span><span><ShieldCheck size={14}/> احراز هویت نشست‌محور · مجوز سمت سرور</span><button onClick={() => showNotice("info", "PC FASTER Admin · API v1")}>API v1</button></footer>
       </div>
@@ -245,8 +241,8 @@ function OverviewSection({ catalogAccess, products, productTotal, categories, lo
   const featured = products.filter(product => product.is_featured).length;
   const categoryCount = flatten(categories).length;
   return <>
-    <div className="admin-quick-strip"><button onClick={onProducts}><span className="quick-icon violet"><Package size={17}/></span><span><b>مدیریت محصولات</b><small>مشاهده و ثبت کالا</small></span><ChevronLeft size={15}/></button><button onClick={onCategories}><span className="quick-icon blue"><FolderTree size={17}/></span><span><b>دسته‌بندی‌ها</b><small>ساختار واقعی فروشگاه</small></span><ChevronLeft size={15}/></button><button onClick={onRefresh}><span className="quick-icon green"><RefreshCw size={17}/></span><span><b>همگام‌سازی</b><small>دریافت آخرین داده‌ها</small></span><ChevronLeft size={15}/></button><div className="admin-api-status"><span className="admin-live-dot"/><div><b>اتصال نشست فعال</b><small>نشست Worker · API v1</small></div></div></div>
-    {!catalogAccess ? <UnavailableSection title="داده‌های کاتالوگ" description="نقش فعلی شما مجوز مدیریت کاتالوگ را ندارد. بخش‌های مدیریتی فقط بر اساس نقش‌ها و مجوزهای واقعی ثبت‌شده در پایگاه داده فعال می‌شوند."/> : <>
+    <div className="admin-quick-strip"><button onClick={onProducts}><span className="quick-icon violet"><Package size={17}/></span><span><b>مدیریت محصولات</b><small>مشاهده و ثبت کالا</small></span><ChevronLeft size={15}/></button><button onClick={onCategories}><span className="quick-icon blue"><FolderTree size={17}/></span><span><b>دسته‌بندی‌ها</b><small>ساختار واقعی فروشگاه</small></span><ChevronLeft size={15}/></button><button onClick={onRefresh}><span className="quick-icon green"><RefreshCw size={17}/></span><span><b>همگام‌سازی</b><small>دریافت آخرین داده‌ها</small></span><ChevronLeft size={15}/></button><div className="admin-api-status"><span className="admin-live-dot"/><div><b>اتصال نشست فعال</b><small>Laravel Sanctum · API v1</small></div></div></div>
+    {!catalogAccess ? <UnavailableSection title="داده‌های کاتالوگ" description="نقش فعلی شما مجوز مدیریت کاتالوگ را ندارد. بخش‌های مدیریتی فقط بر اساس نقش‌های واقعی ثبت‌شده در Laravel فعال می‌شوند."/> : <>
       {(productError || categoryError) && <div className="admin-alert error"><AlertCircle size={17}/><div><b>برخی داده‌ها دریافت نشدند</b><span>{[productError, categoryError].filter(Boolean).join(" · ")}</span></div></div>}
       <div className="admin-stats-grid">
         <MetricCard title="کل محصولات" value={loading ? "—" : fa(productTotal)} icon={Package} tone="violet" note="تعداد کل از صفحه‌بندی API"/>
@@ -255,8 +251,8 @@ function OverviewSection({ catalogAccess, products, productTotal, categories, lo
         <MetricCard title="دسته‌بندی‌ها" value={loading ? "—" : fa(categoryCount)} icon={FolderTree} tone="blue" note="شامل زیرشاخه‌های API"/>
       </div>
       <div className="admin-dashboard-grid">
-        <section className="admin-card admin-live-card"><div className="admin-card-heading"><div><h3>وضعیت کاتالوگ</h3><p>خلاصه داده‌های واقعی دریافت‌شده از API</p></div><Database size={20}/></div><div className="admin-catalog-summary"><div><span>محصولات ویژه در صفحه جاری</span><b>{loading ? "—" : fa(featured)}</b></div><div><span>دسته‌بندی‌های فعال</span><b>{loading ? "—" : fa(flatten(categories).filter(row => row.item.is_active).length)}</b></div><div><span>وضعیت همگام‌سازی</span><b className="admin-status-ok">{loading ? "در حال دریافت" : "آخرین پاسخ API"}</b></div></div><div className="admin-module-note"><ShieldCheck size={16}/> آمار تفصیلی فروش و موجودی در نمای کلی نمایش داده نمی‌شود؛ مدیریت سفارش، رسید، انبار و مشتریان از منوی هر بخش در دسترس است.</div></section>
-        <section className="admin-card"><div className="admin-card-heading"><div><h3>ماژول‌های متصل</h3><p>قابلیت‌های پشتیبانی‌شده در بک‌اند فعلی</p></div><Gauge size={20}/></div><div className="admin-module-list"><div><span className="admin-module-dot success"/><b>احراز هویت و نشست مدیر</b><small>Worker session · HttpOnly · CSRF</small></div><div><span className="admin-module-dot success"/><b>مدیریت محصولات</b><small>CRUD + pagination</small></div><div><span className="admin-module-dot success"/><b>دسته‌بندی‌ها</b><small>CRUD + tree</small></div><div><span className="admin-module-dot success"/><b>تنظیمات پنل</b><small>شخصی / سراسری</small></div><div><span className="admin-module-dot success"/><b>سفارش‌ها و رسید پرداخت</b><small>API + مدیریت وضعیت و بررسی رسید</small></div><div><span className="admin-module-dot success"/><b>انبار و مشتریان</b><small>API + مدیریت از پنل</small></div></div></section>
+        <section className="admin-card admin-live-card"><div className="admin-card-heading"><div><h3>وضعیت کاتالوگ</h3><p>خلاصه داده‌های واقعی دریافت‌شده از API</p></div><Database size={20}/></div><div className="admin-catalog-summary"><div><span>محصولات ویژه در صفحه جاری</span><b>{loading ? "—" : fa(featured)}</b></div><div><span>دسته‌بندی‌های فعال</span><b>{loading ? "—" : fa(flatten(categories).filter(row => row.item.is_active).length)}</b></div><div><span>وضعیت همگام‌سازی</span><b className="admin-status-ok">{loading ? "در حال دریافت" : "آخرین پاسخ API"}</b></div></div><div className="admin-module-note"><ShieldCheck size={16}/> آمار فروش، سفارش، موجودی انبار و مشتریان در این داشبورد نمایش داده نمی‌شود؛ API متناظر در بک‌اند فعلی وجود ندارد.</div></section>
+        <section className="admin-card"><div className="admin-card-heading"><div><h3>ماژول‌های متصل</h3><p>قابلیت‌های پشتیبانی‌شده در بک‌اند فعلی</p></div><Gauge size={20}/></div><div className="admin-module-list"><div><span className="admin-module-dot success"/><b>احراز هویت و نشست مدیر</b><small>Sanctum</small></div><div><span className="admin-module-dot success"/><b>مدیریت محصولات</b><small>CRUD + pagination</small></div><div><span className="admin-module-dot success"/><b>دسته‌بندی‌ها</b><small>CRUD + tree</small></div><div><span className="admin-module-dot success"/><b>تنظیمات پنل</b><small>شخصی / سراسری</small></div><div><span className="admin-module-dot muted"/><b>سفارش، پرداخت و انبار</b><small>API تعریف نشده</small></div></div></section>
       </div>
       <section className="admin-card admin-products-card"><div className="admin-card-heading"><div><h3>آخرین محصولات دریافتی</h3><p>نمایش داده‌های واقعی صفحه اول پاسخ محصولات</p></div><button className="admin-text-link" onClick={onProducts}>مدیریت همه محصولات <ChevronLeft size={14}/></button></div><ProductsTable rows={products.slice(0, 5)} onEdit={() => onProducts()} onArchive={() => onProducts()}/></section>
     </>}
@@ -270,7 +266,7 @@ function MetricCard({ title, value, icon: Icon, tone, note }: { title: string; v
 function ProductsSection({ products, categories, total, page, lastPage, loading, error, query, onPage, onEdit, onArchive, onRefresh }: { products: ProductRecord[]; categories: CategoryRecord[]; total: number; page: number; lastPage: number; loading: boolean; error: string; query: string; onPage: (page: number) => void; onEdit: (product: ProductRecord) => void; onArchive: (product: ProductRecord) => void; onRefresh: () => void }) {
   const [statusFilter, setStatusFilter] = useState("all");
   const filtered = statusFilter === "all" ? products : products.filter(product => product.status === statusFilter);
-  return <section className="admin-card admin-products-card"><div className="admin-card-heading"><div><h3>کاتالوگ محصولات</h3><p>جستجو و صفحه‌بندی از طریق API Worker انجام می‌شود.</p></div><button className="admin-icon-button" onClick={onRefresh} aria-label="تازه‌سازی"><RefreshCw size={17}/></button></div>
+  return <section className="admin-card admin-products-card"><div className="admin-card-heading"><div><h3>کاتالوگ محصولات</h3><p>جستجو و صفحه‌بندی از طریق API Laravel انجام می‌شود.</p></div><button className="admin-icon-button" onClick={onRefresh} aria-label="تازه‌سازی"><RefreshCw size={17}/></button></div>
     <div className="admin-module-toolbar"><div className="admin-search"><Search size={17}/><span>{query || "بدون فیلتر جستجو"}</span><span className="admin-search-hint">سروری</span></div><select value={statusFilter} onChange={event => setStatusFilter(event.target.value)} aria-label="فیلتر وضعیت"><option value="all">همه وضعیت‌ها</option><option value="active">فعال</option><option value="draft">پیش‌نویس</option><option value="archived">بایگانی‌شده</option></select></div>
     {error && <div className="admin-alert error"><AlertCircle size={17}/>{error}</div>}
     {loading ? <LoadingState/> : filtered.length === 0 ? <EmptyState title="محصولی یافت نشد" description="عبارت جستجو یا فیلتر وضعیت را تغییر دهید."/> : <ProductsTable rows={filtered} categories={categories} onEdit={onEdit} onArchive={onArchive}/>}
@@ -295,7 +291,7 @@ function CategoriesSection({ flat, loading, error, query, onQuery, onEdit, onDel
 
 function SettingsSection({ preferences, globalPreferences, scope, loading, saving, error, onScope, onChange, onSave }: { preferences: Preferences; globalPreferences: Preferences; scope: "personal" | "global"; loading: boolean; saving: boolean; error: string; onScope: (scope: "personal" | "global") => void; onChange: <K extends keyof Preferences>(key: K, value: Preferences[K]) => void; onSave: () => void }) {
   const current = scope === "personal" ? preferences : globalPreferences;
-  return <section className="admin-card admin-settings-page"><div className="admin-card-heading"><div><h3>مرکز شخصی‌سازی پنل</h3><p>تنظیمات شخصی و پیش‌فرض سراسری با API تنظیمات Worker ذخیره می‌شوند.</p></div><SlidersHorizontal size={22}/></div>
+  return <section className="admin-card admin-settings-page"><div className="admin-card-heading"><div><h3>مرکز شخصی‌سازی پنل</h3><p>تنظیمات شخصی و پیش‌فرض سراسری با API تنظیمات Laravel ذخیره می‌شوند.</p></div><SlidersHorizontal size={22}/></div>
     <div className="admin-scope-tabs"><button className={scope === "personal" ? "active" : ""} onClick={() => onScope("personal")}>تنظیمات شخصی مدیر</button><button className={scope === "global" ? "active" : ""} onClick={() => onScope("global")}>پیش‌فرض سراسری</button></div>
     {error && <div className="admin-alert error"><AlertCircle size={17}/>{error}</div>}{loading ? <LoadingState/> : <>
       <div className="admin-preference-grid">
@@ -312,7 +308,7 @@ function SettingsSection({ preferences, globalPreferences, scope, loading, savin
 }
 
 function ProductEditor({ product, categories, onClose, onSave }: { product: ProductRecord | null; categories: CategoryRecord[]; onClose: () => void; onSave: (data: Partial<ProductRecord>) => Promise<void> }) {
-  const [form, setForm] = useState({ category_id: String(product?.category_id ?? ""), brand_id: String(product?.brand_id ?? ""), name: product?.name ?? "", slug: product?.slug ?? "", sku: product?.sku ?? "", model: product?.model ?? "", short_description: product?.short_description ?? "", description: product?.description ?? "", price_toman: String(product?.price_toman ?? ""), compare_at_price_toman: String(product?.compare_at_price_toman ?? ""), status: (product?.status ?? "draft") as ProductRecord["status"], is_featured: product?.is_featured ?? false });
+  const [form, setForm] = useState({ category_id: String(product?.category_id ?? ""), brand_id: String(product?.brand_id ?? ""), name: product?.name ?? "", slug: product?.slug ?? "", sku: product?.sku ?? "", model: product?.model ?? "", short_description: product?.short_description ?? "", description: product?.description ?? "", price_toman: String(product?.price_toman ?? ""), compare_at_price_toman: String(product?.compare_at_price_toman ?? ""), status: product?.status ?? "draft", is_featured: product?.is_featured ?? false });
   const [busy, setBusy] = useState(false); const [error, setError] = useState("");
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => setForm(old => ({ ...old, [key]: value }));
   const submit = async (event: FormEvent) => {
@@ -331,10 +327,10 @@ function ProductEditor({ product, categories, onClose, onSave }: { product: Prod
     <label>کد کالا (SKU)<input className={inputClass} required maxLength={100} dir="ltr" value={form.sku} onChange={event => set("sku", event.target.value)}/></label>
     <label>مدل<input className={inputClass} maxLength={180} value={form.model} onChange={event => set("model", event.target.value)}/></label>
     <label>دسته‌بندی<select className={inputClass} required value={form.category_id} onChange={event => set("category_id", event.target.value)}><option value="">انتخاب دسته‌بندی</option>{flatten(categories).map(({ item, depth }) => <option key={item.id} value={item.id}>{"　".repeat(depth)}{item.name}</option>)}</select></label>
-    <label>شناسه برند (اختیاری)<input className={inputClass} type="number" min="1" value={form.brand_id} onChange={event => set("brand_id", event.target.value)}/><small>فهرست برندها هنوز در رابط مدیریت فعال نشده است؛ شناسه باید از قبل در دیتابیس موجود باشد.</small></label>
+    <label>شناسه برند (اختیاری)<input className={inputClass} type="number" min="1" value={form.brand_id} onChange={event => set("brand_id", event.target.value)}/><small>در بک‌اند API فهرست برندها وجود ندارد؛ شناسه باید از قبل در دیتابیس موجود باشد.</small></label>
     <label>قیمت (تومان)<input className={inputClass} required type="number" min="0" step="1" value={form.price_toman} onChange={event => set("price_toman", event.target.value)}/></label>
     <label>قیمت قبل از تخفیف<input className={inputClass} type="number" min="0" step="1" value={form.compare_at_price_toman} onChange={event => set("compare_at_price_toman", event.target.value)}/></label>
-    <label>وضعیت<select className={inputClass} value={form.status} onChange={event => set("status", event.target.value as ProductRecord["status"])}><option value="draft">پیش‌نویس</option><option value="active">فعال</option><option value="archived">بایگانی‌شده</option></select></label>
+    <label>وضعیت<select className={inputClass} value={form.status} onChange={event => set("status", event.target.value)}><option value="draft">پیش‌نویس</option><option value="active">فعال</option><option value="archived">بایگانی‌شده</option></select></label>
     <label className="admin-form-check"><input type="checkbox" checked={form.is_featured} onChange={event => set("is_featured", event.target.checked)}/> محصول ویژه</label>
     <label className="wide">توضیح کوتاه<textarea className={inputClass} maxLength={1000} rows={3} value={form.short_description} onChange={event => set("short_description", event.target.value)}/></label>
     <label className="wide">توضیحات کامل<textarea className={inputClass} rows={5} value={form.description} onChange={event => set("description", event.target.value)}/></label>
@@ -380,8 +376,8 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
 
 function LoadingState() { return <div className="admin-state"><LoaderCircle className="spin" size={24}/><b>در حال دریافت اطلاعات از سرور…</b></div>; }
 function EmptyState({ title, description }: { title: string; description: string }) { return <div className="admin-state"><Package size={25}/><b>{title}</b><span>{description}</span></div>; }
-function NoAccess() { return <div className="admin-card admin-module-placeholder"><div className="admin-module-icon"><ShieldCheck size={27}/></div><h2>مجوز مشاهده این بخش وجود ندارد</h2><p>دسترسی به این بخش با مجوزهای واقعی سمت Worker کنترل می‌شود. نقش فعلی اجازه استفاده از API مربوط را ندارد.</p></div>; }
-function UnavailableSection({ title, description }: { title: string; description: string }) { return <div className="admin-card admin-module-placeholder"><div className="admin-module-icon"><LockKeyhole size={27}/></div><h2>{title}</h2><p>{description}</p><div className="admin-module-note"><CircleHelp size={16}/> برای فعال‌سازی این بخش باید رابط مدیریتی آن به API Worker متصل شود؛ فرانت‌اند به‌تنهایی نمی‌تواند عملیات واقعی انجام دهد.</div></div>; }
+function NoAccess() { return <div className="admin-card admin-module-placeholder"><div className="admin-module-icon"><ShieldCheck size={27}/></div><h2>مجوز مشاهده این بخش وجود ندارد</h2><p>دسترسی به این بخش با مجوزهای واقعی Laravel کنترل می‌شود. نقش فعلی اجازه استفاده از API مربوط را ندارد.</p></div>; }
+function UnavailableSection({ title, description }: { title: string; description: string }) { return <div className="admin-card admin-module-placeholder"><div className="admin-module-icon"><LockKeyhole size={27}/></div><h2>{title}</h2><p>{description}</p><div className="admin-module-note"><CircleHelp size={16}/> برای فعال‌سازی این بخش باید API متناظر در بک‌اند موجود باشد؛ فرانت‌اند به‌تنهایی نمی‌تواند عملیات واقعی انجام دهد.</div></div>; }
 function applyPreferences(prefs: Preferences) {
   const root = document.documentElement;
   root.dataset.pcfAdminTheme = prefs.theme;
