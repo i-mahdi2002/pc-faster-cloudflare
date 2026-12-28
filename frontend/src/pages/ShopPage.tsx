@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { SlidersHorizontal, X, ChevronLeft, ChevronDown, PackageCheck, Search, ArrowUpDown, RotateCcw } from "lucide-react";
 import { dataProvider } from "@/data";
 import { useRoute, Link } from "@/lib/router";
@@ -26,7 +26,7 @@ export function ShopPage() {
   const [brands, setBrands] = useState<string[]>([]), [onlyStock, setOnlyStock] = useState(false), [onlyDiscount, setOnlyDiscount] = useState(false), [specFilters, setSpecFilters] = useState<string[]>([]);
   const [minPrice, setMinPrice] = useState<number>(0), [maxPrice, setMaxPrice] = useState<number | null>(null), [filtersOpen, setFiltersOpen] = useState(false), [filterSearch, setFilterSearch] = useState(""), [expanded, setExpanded] = useState<string[]>(["brand", "spec"]);
   const scopeIds = catQ ? [catQ] : groupQ ? (groups as any)[groupQ] ?? [] : null;
-  const base = useMemo(() => dataProvider.getAllProducts().filter((p) => (!scopeIds || scopeIds.includes(p.category)) && (!q || `${p.name} ${p.brand} ${p.model}`.toLowerCase().includes(q))), [catQ, groupQ, q]); // eslint-disable-line
+  const base = dataProvider.getAllProducts().filter((p) => (!scopeIds || scopeIds.includes(p.category)) && (!q || (p.name + " " + p.brand + " " + p.model).toLowerCase().includes(q)));
   const maxAvailablePrice = Math.max(1, ...base.map(finalPrice));
   const priceLimit = maxPrice ?? maxAvailablePrice;
   const priceFloor = Math.min(minPrice, priceLimit);

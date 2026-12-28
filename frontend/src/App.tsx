@@ -1,5 +1,5 @@
-import { useEffect } from "react";
-import { dataProvider } from "@/data";
+import { useEffect, useState } from "react";
+import { dataProvider, hydrateCatalogFromApi } from "@/data";
 import { RouterProvider, useRoute } from "@/lib/router";
 import { StoreProvider } from "@/lib/store";
 import { AuthProvider } from "@/lib/auth";
@@ -42,7 +42,9 @@ function RoutesWithShell() {
 }
 
 export default function App() {
+  const [, refreshCatalog] = useState(0);
   useTheme();
+  useEffect(() => { let active = true; void hydrateCatalogFromApi().then(ready => { if (active && ready) refreshCatalog(v => v + 1); }); return () => { active = false; }; }, []);
   return (
     <RouterProvider>
       <AuthProvider>
