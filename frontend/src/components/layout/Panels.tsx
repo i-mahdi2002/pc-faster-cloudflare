@@ -1,4 +1,4 @@
-import { X, Trash2, Minus, Plus, ShoppingCart, Heart, GitCompareArrows, User } from "lucide-react";
+import { X, Trash2, Minus, Plus, ShoppingCart, Heart, GitCompareArrows, User, CheckCircle2 } from "lucide-react";
 import { dataProvider } from "@/data";
 import type { Product } from "@/data/types";
 import { useStore } from "@/lib/store";
@@ -152,7 +152,13 @@ export function Panels() {
       {panel === "wishlist" && <Wishlist />}
       {panel === "compare" && <Compare />}
       {panel === "account" && <Account />}
-      {toast && <div role="status" className="pop fixed bottom-5 left-1/2 z-[80] -translate-x-1/2 rounded-xl border border-accent/50 bg-surface px-5 py-3 text-sm font-bold shadow-2xl">{toast}</div>}
+      {toast && (
+        <div role="status" aria-live="polite" aria-atomic="true" className="pcf-toast pop fixed left-1/2 top-5 z-[100] flex w-[min(92vw,390px)] -translate-x-1/2 items-center gap-3 rounded-2xl border border-emerald-500/25 bg-surface px-4 py-3 text-sm font-bold text-text shadow-2xl">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-500/12 text-emerald-500"><CheckCircle2 size={21} aria-hidden="true" /></span>
+          <span className="min-w-0 flex-1 leading-6">{toast}</span>
+          <span className="shrink-0 text-[10px] font-semibold text-muted">PC FASTER</span>
+        </div>
+      )}
     </>
   );
 }
