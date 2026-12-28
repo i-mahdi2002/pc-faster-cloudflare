@@ -2,11 +2,18 @@ import { createContext, useContext, useEffect, useState, type ReactNode, type An
 
 /**
  * Tiny hash router: #/path?query#anchor. No server rewrite rules needed → trivial to host under PHP/Apache/Nginx.
+ * The protected admin entry point also accepts the clean /admin pathname on the Cloudflare Worker.
  * A link like "/#services" navigates home and scrolls to the element with id="services".
  */
 export interface Route { path: string; query: URLSearchParams; anchor: string }
 const parse = (): Route => {
-  const raw = window.location.hash.replace(/^#/, "") || "/";
+  const hasHashRoute = Boolean(window.location.hash);
+  const adminPath = /^\/admin(?:\/|$)/.test(window.location.pathname);
+  const raw = hasHashRoute
+    ? window.location.hash.replace(/^#/, "") || "/"
+    : adminPath
+      ? window.location.pathname + window.location.search
+      : "/";
   const [main, anchor = ""] = raw.split("#");
   const [path, qs] = main.split("?");
   return { path: path || "/", query: new URLSearchParams(qs ?? ""), anchor };
@@ -27,7 +34,11 @@ export function RouterProvider({ children }: { children: ReactNode }) {
       }, 60);
     };
     window.addEventListener("hashchange", on);
-    return () => window.removeEventListener("hashchange", on);
+    window.addEventListener("popstate", on);
+    return () => {
+      window.removeEventListener("hashchange", on);
+      window.removeEventListener("popstate", on);
+    };
   }, []);
   return <Ctx.Provider value={route}>{children}</Ctx.Provider>;
 }
