@@ -11,7 +11,7 @@
  */
 // Pin the static origin to the exact commit that contains the verified Vite build.
 // This prevents a mutable branch URL or an upstream CDN cache from mixing builds.
-const FRONTEND_BUILD = "28b5446cbcc8e9cf1ab47c437fe4f0614a329255";
+const FRONTEND_BUILD = "04de81d97298d9e978904bcc8981f340f8e2945d";
 const FRONTEND_BASE =
   "https://raw.githubusercontent.com/i-mahdi2002/pc-faster-cloudflare/" +
   FRONTEND_BUILD + "/frontend/dist";
