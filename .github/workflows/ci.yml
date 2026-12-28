@@ -40,14 +40,30 @@ jobs:
           curl --retry 3 --retry-delay 2 --retry-all-errors -fsS "$BASE/api/v1/categories" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert isinstance(d,list), type(d)'
           curl --retry 3 --retry-delay 2 --retry-all-errors -fsS "$BASE/api/v1/products?per_page=3" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert isinstance(d.get("data"),list), d'
           curl --retry 3 --retry-delay 2 --retry-all-errors -fsS "$BASE/api/v1/storefront" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert isinstance(d.get("settings"),list) and isinstance(d.get("shipping_methods"),list) and isinstance(d.get("banners"),list) and isinstance(d.get("pages"),list), d'
-          admin_status="$(curl -L --max-redirs 5 --retry 3 --retry-delay 2 --retry-all-errors -sS -o /tmp/admin-setup.html -w '%{http_code}' "$BASE/admin/setup")"
-          if [[ "$admin_status" != "200" ]]; then echo "SPA route returned HTTP $admin_status"; cat /tmp/admin-setup.html; exit 1; fi
-          grep -qi '<!doctype html>' /tmp/admin-setup.html
-          asset_path="$(grep -oE 'src="/assets/index-[^"]+\.js"' /tmp/admin-setup.html | head -n1 | cut -d '"' -f2)"
-          test -n "$asset_path"
-          curl --retry 3 --retry-delay 2 --retry-all-errors -fsS "$BASE$asset_path" -o /dev/null
+          access_headers="$(mktemp)"
+          access_status="$(curl --max-redirs 0 -sS -D "$access_headers" -o /dev/null -w '%{http_code}' "$BASE/admin/setup" || true)"
+          if [[ "$access_status" != "302" && "$access_status" != "307" ]]; then
+            echo "Owner setup route must be protected by Cloudflare Access (got HTTP $access_status)"
+            cat "$access_headers"
+            exit 1
+          fi
+          grep -qi '^location: https://wild-feather-fb5a.cloudflareaccess.com/' "$access_headers"
+          rm -f "$access_headers"
+          api_headers="$(mktemp)"
+          api_status="$(curl --max-redirs 0 -sS -D "$api_headers" -o /dev/null -w '%{http_code}' "https://pc-faster-store-preview-api.mmqb2002-04f.workers.dev/api/v1/admin/bootstrap" || true)"
+          if [[ "$api_status" != "302" && "$api_status" != "307" ]]; then
+            echo "Direct owner bootstrap API must be protected by Cloudflare Access (got HTTP $api_status)"
+            cat "$api_headers"
+            exit 1
+          fi
+          grep -qi '^location: https://wild-feather-fb5a.cloudflareaccess.com/' "$api_headers"
+          rm -f "$api_headers"
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
+      - name: Install Chromium for real-browser Preview regression test
+        run: |
+          npm install --no-save --no-package-lock playwright
+          npx playwright install chromium
       - name: TypeScript typecheck
         run: npm run typecheck
       - name: Production build
@@ -84,7 +100,10 @@ jobs:
             content_type="$(awk 'BEGIN{IGNORECASE=1} /^content-type:/ {sub(/^[^:]*:[[:space:]]*/, ""); gsub(/\r/, ""); value=$0} END{print value}' "$headers")"
             nosniff="$(awk 'BEGIN{IGNORECASE=1} /^x-content-type-options:/ {sub(/^[^:]*:[[:space:]]*/, ""); gsub(/\r/, ""); value=tolower($0)} END{print value}' "$headers")"
             echo "$name: HTTP $status; Content-Type: $content_type; X-Content-Type-Options: $nosniff" >&2
-            if [[ "$status" != "200" || ! "$content_type" == $expected || "$nosniff" != "nosniff" ]]; then
+            local disposition cache_control
+            disposition="$(awk 'BEGIN{IGNORECASE=1} /^content-disposition:/ {sub(/^[^:]*:[[:space:]]*/, ""); gsub(/\r/, ""); value=tolower($0)} END{print value}' "$headers")"
+            cache_control="$(awk 'BEGIN{IGNORECASE=1} /^cache-control:/ {sub(/^[^:]*:[[:space:]]*/, ""); gsub(/\r/, ""); value=tolower($0)} END{print value}' "$headers")"
+            if [[ "$status" != "200" || ! "$content_type" == $expected || "$nosniff" != "nosniff" || ( "$route" == "/" && ( ! "$disposition" == inline* || ! "$cache_control" == *no-store* ) ) ]]; then
               echo "Expected HTTP 200 and Content-Type matching $expected for $route"
               echo "Response preview:"
               head -c 500 "$body" || true
@@ -97,13 +116,59 @@ jobs:
           }
           root_html="$(check_response "/" 'text/html*' 'Storefront root')"
           grep -qi '<!doctype html>' <<<"$root_html"
-          route_html="$(check_response "/admin/setup" 'text/html*' 'Admin SPA route')"
+          route_html="$(check_response "/products" 'text/html*' 'Public SPA route')"
           grep -qi '<!doctype html>' <<<"$route_html"
           js_path="$(grep -oE 'src="/assets/index-[^"]+\.js"' <<<"$root_html" | head -n1 | cut -d '"' -f2)"
           css_path="$(grep -oE 'href="/assets/index-[^"]+\.css"' <<<"$root_html" | head -n1 | cut -d '"' -f2)"
           test -n "$js_path" && test -n "$css_path"
           check_response "$js_path" 'text/javascript*' 'Main JavaScript asset' >/dev/null
           check_response "$css_path" 'text/css*' 'Main CSS asset' >/dev/null
+
+
+      - name: Real browser storefront rendering test
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+          import { chromium } from "playwright";
+
+          const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
+          try {
+            const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+            const pageErrors = [];
+            const mainAssets = [];
+            page.on("pageerror", error => pageErrors.push(error.message));
+            page.on("response", response => {
+              const url = response.url();
+              if (/\/assets\/index-[^/]+\.(js|css)$/.test(url)) {
+                mainAssets.push({ url, status: response.status(), contentType: response.headers()["content-type"] || "" });
+              }
+            });
+
+            const response = await page.goto("https://pc-faster-storefront-preview.mmqb2002-04f.workers.dev/", {
+              waitUntil: "domcontentloaded",
+              timeout: 60000,
+            });
+            assert.ok(response, "Storefront navigation returned no response");
+            assert.equal(response.status(), 200);
+            assert.match(response.headers()["content-type"] || "", /^text\/html\s*;?/i);
+            assert.match((response.headers()["content-disposition"] || "inline").toLowerCase(), /^inline/);
+            assert.match(response.headers()["cache-control"] || "", /no-store/i);
+            assert.equal(await page.evaluate(() => document.contentType), "text/html");
+            await page.waitForFunction(() => {
+              const root = document.querySelector("#root");
+              return !!root && root.children.length > 0 && !root.querySelector(".preload");
+            }, { timeout: 45000 });
+            const bodyText = await page.locator("body").innerText();
+            assert.ok(bodyText.trim().length > 100, "React storefront rendered no meaningful page content");
+            assert.ok(mainAssets.some(asset => asset.url.endsWith(".js") && asset.status === 200 && /^text\/javascript/i.test(asset.contentType)), "Main JS did not load with JavaScript MIME");
+            assert.ok(mainAssets.some(asset => asset.url.endsWith(".css") && asset.status === 200 && /^text\/css/i.test(asset.contentType)), "Main CSS did not load with CSS MIME");
+            assert.deepEqual(pageErrors, [], "Browser runtime raised a page error");
+            console.log("Browser verified: HTML rendered, React replaced preload shell, JS/CSS loaded with correct MIME.");
+          } finally {
+            await browser.close();
+          }
+          NODE
 
       - name: Upload Preview build artifact
         uses: actions/upload-artifact@v4
