@@ -5,6 +5,7 @@ on:
     branches: [cloudflare-development]
     paths-ignore:
       - "frontend/dist/**"
+      - "docs/preview-assets-manifest.json"
   pull_request:
     branches: [main, cloudflare-development]
 
@@ -97,12 +98,35 @@ jobs:
           VITE_API_BASE_URL: /api/v1
         run: npm run build
 
+      - name: Regenerate exact Cloudflare Preview asset manifest
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib
+          import json
+
+          dist = Path("dist")
+          manifest = {}
+          for file in sorted(path for path in dist.rglob("*") if path.is_file()):
+              relative = "/" + file.relative_to(dist).as_posix()
+              content = file.read_bytes()
+              manifest[relative] = {
+                  "hash": hashlib.sha256(content).hexdigest()[:32],
+                  "size": len(content),
+              }
+
+          output = Path("../docs/preview-assets-manifest.json")
+          output.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+          print(f"Generated {len(manifest)} asset entries from {dist}")
+          PY
+
       - name: Commit Preview build output for Cloudflare asset delivery
         shell: bash
         run: |
           git -C .. config user.name "github-actions[bot]"
           git -C .. config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git -C .. add -f frontend/dist/
+          git -C .. add -f frontend/dist/ docs/preview-assets-manifest.json
           if git -C .. diff --cached --quiet; then
             echo "Preview HTML is unchanged."
           else
