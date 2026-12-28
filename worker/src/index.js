@@ -65,7 +65,7 @@ function parseJson(value, fallback = null) {
 function normalizeProduct(row) {
   return {
     ...row,
-    is_featured: toBool(row.is_featured),
+    is_featured: toBool(row.is_featured), is_demo: toBool(row.is_demo), contentMode: toBool(row.is_demo) ? "demo" : "verified",
     category: row.category_name ? { id: row.category_id, name: row.category_name, slug: row.category_slug } : null,
     brand: row.brand_name ? { id: row.brand_id, name: row.brand_name, slug: row.brand_slug } : null,
     images: parseJson(row.images_json, []),
@@ -330,4 +330,16 @@ async function handle(request, env) {
       if(user?.password_hash){
         const p=String(user.password_hash).split("$");
         if(p.length===4 && p[0]==="pbkdf2"){
-          const --- TRUNCATED --- 28,790 chars
+          const iterations=Number(p[1]), salt=Uint8Array.from(p[2].match(/.{1,2}/g)||[],x=>parseInt(x,16));
+          const expected=p[3], key=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]);
+          const derived=await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations,hash:"SHA-256"},key,256);
+          const actual=Array.from(new Uint8Array(derived),b=>b.toString(16).padStart(2,"0")).join("");
+          valid=actual.length===expected.length && actual===expected;
+        }
+      }
+      const identityHash=await sha256(email), ipHash=await sha256(request.headers.get("CF-Connecting-IP")||"unknown");
+      const cutoff=new Date(Date.now()-15*60*1000).toISOString();
+      const hits=await env.DB.prepare("SELECT COUNT(*) AS hits FROM login_attempts WHERE identity_hash=? AND ip_hash=? AND succeeded=0 AND attempted_at>?").bind(identityHash,ipHash
+
+--- TRUNCATED ---
+Response was ~7,219 tokens (limit: 6,000). Use more specific queries to reduce response size.
