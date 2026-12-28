@@ -336,7 +336,142 @@ async function customerAuthRoutes(request, env, path) {
       }
     }
     const ih = await sha256(identity), ip = await sha256(request.headers.get("CF-Connecting-IP") || "unknown");
-    const cutoff =
+    const cutoff = new Date(Date.now() - 900000).toISOString();
+    const attempts = await env.DB.prepare("SELECT COUNT(*) AS hits FROM login_attempts WHERE identity_hash=? AND ip_hash=? AND succeeded=0 AND attempted_at>?").bind(ih,ip,cutoff).first();
+    if (Number(attempts?.hits || 0) >= 8) return json({message:"تعداد تلاش‌های ورود بیش از حد مجاز است."},429);
+    await env.DB.prepare("INSERT INTO login_attempts(identity_hash,ip_hash,succeeded) VALUES(?,?,?)").bind(ih,ip,valid?1:0).run();
+    if (!valid) return json({message:"ایمیل یا رمز عبور اشتباه است."},401);
+    return customerSessionResponse(request,env,user);
+  }
+  if (path === "/customer/me" && method === "GET") {
+    const user = await currentUser(request,env,"pcf_customer_session");
+    if (!user) return json({message:"نشست مشتری معتبر نیست."},401);
+    const profile = await env.DB.prepare("SELECT u.id,u.name,u.email,u.phone,p.first_name,p.last_name,p.birth_date,p.marketing_opt_in FROM users u LEFT JOIN customer_profiles p ON p.user_id=u.id WHERE u.id=?").bind(user.id).first();
+    return json({user:profile});
+  }
+  if (path === "/customer/logout" && method === "POST") {
+    if (!await csrf(request,env)) return json({message:"درخواست از نظر CSRF معتبر نیست."},419);
+    const token = cookieValue(request,"pcf_customer_session");
+    if (token) await env.DB.prepare("UPDATE user_sessions SET revoked_at=? WHERE token_hash=?").bind(new Date().toISOString(),await sha256(token)).run();
+    const h = new Headers();
+    h.append("Set-Cookie",cookie("pcf_customer_session","",{httpOnly:true,maxAge:0}));
+    return new Response(null,{status:204,headers:h});
+  }
+  return null;
+}
+async function customerSessionResponse(request,env,user) {
+  const csrfToken = cookieValue(request,CSRF_COOKIE);
+  if (!csrfToken) return json({message:"توکن امنیتی معتبر نیست."},419);
+  const token = randomToken(), expires = new Date(Date.now()+SESSION_DAYS*86400000).toISOString();
+  await env.DB.prepare("INSERT INTO user_sessions(id,user_id,token_hash,csrf_token_hash,ip_address,user_agent,expires_at) VALUES(?,?,?,?,?,?,?)")
+    .bind(crypto.randomUUID(),user.id,await sha256(token),await sha256(csrfToken),request.headers.get("CF-Connecting-IP"),request.headers.get("User-Agent"),expires).run();
+  const h = new Headers({"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"});
+  h.append("Set-Cookie",cookie("pcf_customer_session",token,{httpOnly:true,maxAge:SESSION_DAYS*86400}));
+  h.append("Set-Cookie",cookie(CSRF_COOKIE,csrfToken,{maxAge:SESSION_DAYS*86400}));
+  return new Response(JSON.stringify({user:{id:user.id,name:user.name,email:user.email,phone:user.phone||null,is_active:true,roles:[]}}),{status:200,headers:h});
+}
 
---- TRUNCATED ---
-Response was ~8,756 tokens (limit: 6,000). Use more specific queries to reduce response size.
+async function handle(request, env) {
+  if (!env.DB) return json({message:"پیکربندی دیتابیس Worker ناقص است."},500);
+  const url = new URL(request.url);
+  if (url.pathname === "/healthz" || url.pathname === "/api/v1/health") {
+    const row=await env.DB.prepare("SELECT COUNT(*) AS tables_count FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").first();
+    return json({ok:true,service:"pc-faster-store-api",database:"connected",tables:Number(row?.tables_count||0),timestamp:new Date().toISOString()});
+  }
+  if (url.pathname === "/sanctum/csrf-cookie") {
+    const token=cookieValue(request,CSRF_COOKIE)||randomToken();
+    const headers=new Headers({"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"});
+    headers.append("Set-Cookie",cookie(CSRF_COOKIE,token,{maxAge:60*60*24}));
+    return new Response(JSON.stringify({csrf_token:token}),{status:200,headers});
+  }
+  if (url.pathname.startsWith("/api/v1/")) {
+    if (request.method === "GET" && url.pathname === "/api/v1/categories") return json(await categoryTree(env,false));
+    if (request.method === "GET" && url.pathname === "/api/v1/products") return json(await publicProducts(url,env));
+    if (request.method === "GET" && url.pathname.startsWith("/api/v1/products/")) {
+      const product=await productBySlug(env,decodeURIComponent(url.pathname.slice("/api/v1/products/".length)));
+      return product?json(product):json({message:"محصول پیدا نشد."},404);
+    }
+    const path=url.pathname.replace("/api/v1","");
+    if(path.startsWith("/customer/")){const customerResponse=await customerAuthRoutes(request,env,path);if(customerResponse)return customerResponse;}
+    if(path==="/auth/login" && request.method==="POST"){
+      if(!await csrf(request,env))return json({message:"درخواست از نظر CSRF معتبر نیست. صفحه را تازه‌سازی کنید."},419);
+      const data=await bodyJson(request);
+      const email=String(data.email||"").trim().toLowerCase(), password=String(data.password||"");
+      if(!email||!password||password.length>1024)return json({message:"ایمیل یا رمز عبور معتبر نیست."},422);
+      const user=await env.DB.prepare("SELECT id,name,email,password_hash,is_active FROM users WHERE email=? COLLATE NOCASE AND deleted_at IS NULL LIMIT 1").bind(email).first();
+      // Password verification is implemented with PBKDF2 hashes; plaintext passwords are never stored.
+      let valid=false;
+      if(user?.password_hash){
+        const p=String(user.password_hash).split("$");
+        if(p.length===4 && p[0]==="pbkdf2"){
+          const iterations=Number(p[1]), salt=Uint8Array.from(p[2].match(/.{1,2}/g)||[],x=>parseInt(x,16));
+          const expected=p[3], key=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]);
+          const derived=await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations,hash:"SHA-256"},key,256);
+          const actual=Array.from(new Uint8Array(derived),b=>b.toString(16).padStart(2,"0")).join("");
+          valid=actual.length===expected.length && actual===expected;
+        }
+      }
+      const identityHash=await sha256(email), ipHash=await sha256(request.headers.get("CF-Connecting-IP")||"unknown");
+      const cutoff=new Date(Date.now()-15*60*1000).toISOString();
+      const hits=await env.DB.prepare("SELECT COUNT(*) AS hits FROM login_attempts WHERE identity_hash=? AND ip_hash=? AND succeeded=0 AND attempted_at>?").bind(identityHash,ipHash,cutoff).first();
+      if(Number(hits?.hits||0)>=8)return json({message:"تعداد تلاش‌های ورود بیش از حد مجاز است. ۱۵ دقیقه دیگر تلاش کنید."},429);
+      if(!user||!toBool(user.is_active)||!valid){await env.DB.prepare("INSERT INTO login_attempts(identity_hash,ip_hash,succeeded) VALUES(?,?,0)").bind(identityHash,ipHash).run();return json({message:"ایمیل یا رمز عبور اشتباه است."},401);}
+      await env.DB.prepare("INSERT INTO login_attempts(identity_hash,ip_hash,succeeded) VALUES(?,?,1)").bind(identityHash,ipHash).run();
+      const roles=await env.DB.prepare("SELECT r.id,r.name,r.slug FROM roles r JOIN role_user ru ON ru.role_id=r.id WHERE ru.user_id=?").bind(user.id).all();
+      if(!(roles.results||[]).length)return json({message:"برای این حساب نقش مدیریتی تعریف نشده است."},403);
+      const csrfToken=cookieValue(request,CSRF_COOKIE);
+      if(!csrfToken)return json({message:"نشست CSRF معتبر نیست."},419);
+      const sessionToken=randomToken(), tokenHash=await sha256(sessionToken), csrfHash=await sha256(csrfToken);
+      const expiry=new Date(Date.now()+SESSION_DAYS*86400000).toISOString();
+      await env.DB.prepare("INSERT INTO user_sessions(id,user_id,token_hash,csrf_token_hash,ip_address,user_agent,expires_at) VALUES(?,?,?,?,?,?,?)")
+        .bind(crypto.randomUUID(),user.id,tokenHash,csrfHash,request.headers.get("CF-Connecting-IP"),request.headers.get("User-Agent"),expiry).run();
+      const h=new Headers({"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"});
+      h.append("Set-Cookie",cookie(SESSION_COOKIE,sessionToken,{httpOnly:true,maxAge:SESSION_DAYS*86400}));
+      h.append("Set-Cookie",cookie(CSRF_COOKIE,csrfToken,{maxAge:SESSION_DAYS*86400}));
+      return new Response(JSON.stringify({user:{id:user.id,name:user.name,email:user.email,is_active:!!user.is_active,roles:roles.results}}),{status:200,headers:h});
+    }
+    if(path==="/auth/me" && request.method==="GET"){
+      const user=await currentUser(request,env);
+      if(!user)return json({message:"نشست معتبر نیست."},401);
+      return json({user:{id:user.id,name:user.name,email:user.email,is_active:!!user.is_active,roles:user.roles}});
+    }
+    if(path==="/auth/logout" && request.method==="POST"){
+      if(!await csrf(request,env))return json({message:"درخواست از نظر CSRF معتبر نیست."},419);
+      const token=cookieValue(request,SESSION_COOKIE);
+      if(token)await env.DB.prepare("UPDATE user_sessions SET revoked_at=? WHERE token_hash=?").bind(new Date().toISOString(),await sha256(token)).run();
+      const h=new Headers();h.append("Set-Cookie",cookie(SESSION_COOKIE,"",{httpOnly:true,maxAge:0}));h.append("Set-Cookie",cookie(CSRF_COOKIE,"",{maxAge:0}));
+      return new Response(null,{status:204,headers:h});
+    }
+    if(path==="/admin/categories" && (request.method==="GET"||request.method==="POST"))return adminCategory(request,env,null,request.method);
+    const categoryMatch=path.match(/^\/admin\/categories\/(\d+)$/);
+    if(categoryMatch)return adminCategory(request,env,Number(categoryMatch[1]),request.method);
+    if(path==="/admin/products" && (request.method==="GET"||request.method==="POST"))return adminProducts(request,env,null,request.method,url);
+    const productMatch=path.match(/^\/admin\/products\/(\d+)$/);
+    if(productMatch)return adminProducts(request,env,Number(productMatch[1]),request.method,url);
+    if(path==="/admin/preferences" && request.method==="GET")return preferences(request,env,"GET","personal");
+    if(path==="/admin/preferences/personal" && request.method==="PUT")return preferences(request,env,"PUT","personal");
+    if(path==="/admin/preferences/global" && request.method==="PUT")return preferences(request,env,"PUT","global");
+  }
+  return json({message:"مسیر موردنظر پیدا نشد."},404);
+}
+
+export default {
+  async fetch(request, env) {
+    const cors=corsHeaders(request);
+    if(request.method==="OPTIONS")return new Response(null,{status:cors.allowed?204:403,headers:cors.headers});
+    if(request.headers.has("Origin") && !cors.allowed)return json({message:"Origin مجاز نیست."},403);
+    try {
+      const response=await handle(request,env);
+      if(!cors.allowed)return response;
+      const headers=new Headers(response.headers);
+      cors.headers.forEach((value,key)=>headers.set(key,value));
+      const cookies=response.headers.getAll ? response.headers.getAll("Set-Cookie") : [];
+      if(cookies.length){headers.delete("Set-Cookie");for(const value of cookies)headers.append("Set-Cookie",value);}
+      return new Response(response.body,{status:response.status,statusText:response.statusText,headers});
+    } catch (error) {
+      // Do not leak query values, SQL, stack traces, or stored credentials to clients.
+      console.error(JSON.stringify({service:"pc-faster-store-api",message:String(error)}));
+      return json({message:"خطای داخلی سرور رخ داد."},500);
+    }
+  }
+};
