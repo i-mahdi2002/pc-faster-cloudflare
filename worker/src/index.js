@@ -72,6 +72,7 @@ function normalizeProduct(row) {
     brand: row.brand_name ? { id: row.brand_id, name: row.brand_name, slug: row.brand_slug } : null,
     images: parseJson(row.images_json, []),
     variants: parseJson(row.variants_json, []),
+    warranties: parseJson(row.warranties_json, []),
     in_stock: Number(row.stock_quantity || 0) > 0,
     stock_quantity: Number(row.stock_quantity || 0)
   };
@@ -156,7 +157,8 @@ async function productBySlug(env, slug) {
     "SELECT p.*,c.name AS category_name,c.slug AS category_slug,b.name AS brand_name,b.slug AS brand_slug," +
     "(SELECT COALESCE(SUM(i.quantity-i.reserved_quantity),0) FROM inventories i WHERE i.product_id=p.id) AS stock_quantity," +
     "(SELECT json_group_array(json_object('id',x.id,'path',x.path,'alt',x.alt,'position',x.position,'is_primary',x.is_primary)) FROM (SELECT * FROM product_images WHERE product_id=p.id ORDER BY is_primary DESC,position) x) AS images_json," +
-    "(SELECT json_group_array(json_object('id',v.id,'sku',v.sku,'name',v.name,'attributes',json(v.attributes_json),'price_delta_toman',v.price_delta_toman,'is_active',v.is_active)) FROM product_variants v WHERE v.product_id=p.id AND v.is_active=1) AS variants_json " +
+    "(SELECT json_group_array(json_object('id',v.id,'sku',v.sku,'name',v.name,'attributes',json(v.attributes_json),'price_delta_toman',v.price_delta_toman,'is_active',v.is_active)) FROM product_variants v WHERE v.product_id=p.id AND v.is_active=1) AS variants_json," +
+    "(SELECT json_group_array(json_object('code',w.code,'label',w.label,'months',w.months,'price_delta_toman',w.price_delta_toman)) FROM product_warranties w WHERE w.product_id=p.id AND w.is_active=1) AS warranties_json " +
     "FROM products p LEFT JOIN categories c ON c.id=p.category_id LEFT JOIN brands b ON b.id=p.brand_id WHERE p.slug=? AND p.status='active' AND p.deleted_at IS NULL AND p.is_demo=0 LIMIT 1"
   ).bind(slug).first();
   return row ? normalizeProduct(row) : null;
@@ -191,7 +193,8 @@ async function publicProducts(url, env) {
     "SELECT p.*,c.name AS category_name,c.slug AS category_slug,b.name AS brand_name,b.slug AS brand_slug,"+
     "(SELECT COALESCE(SUM(i.quantity-i.reserved_quantity),0) FROM inventories i WHERE i.product_id=p.id) AS stock_quantity,"+
     "(SELECT json_group_array(json_object('id',x.id,'path',x.path,'alt',x.alt,'position',x.position,'is_primary',x.is_primary)) FROM (SELECT * FROM product_images WHERE product_id=p.id ORDER BY is_primary DESC,position LIMIT 6) x) AS images_json,"+
-    "(SELECT json_group_array(json_object('id',v.id,'sku',v.sku,'name',v.name,'attributes',json(v.attributes_json),'price_delta_toman',v.price_delta_toman,'is_active',v.is_active)) FROM product_variants v WHERE v.product_id=p.id AND v.is_active=1) AS variants_json "+
+    "(SELECT json_group_array(json_object('id',v.id,'sku',v.sku,'name',v.name,'attributes',json(v.attributes_json),'price_delta_toman',v.price_delta_toman,'is_active',v.is_active)) FROM product_variants v WHERE v.product_id=p.id AND v.is_active=1) AS variants_json,"+
+      "(SELECT json_group_array(json_object('code',w.code,'label',w.label,'months',w.months,'price_delta_toman',w.price_delta_toman)) FROM product_warranties w WHERE w.product_id=p.id AND w.is_active=1) AS warranties_json "+
     "FROM products p JOIN categories c ON c.id=p.category_id LEFT JOIN brands b ON b.id=p.brand_id WHERE "+condition+" ORDER BY "+sort+" LIMIT ? OFFSET ?"
   ).bind(...values,perPage,offset).all();
   return { data:(result.results||[]).map(normalizeProduct), current_page:page, last_page:Math.max(1,Math.ceil(total/perPage)), per_page:perPage, total, from:total?offset+1:null, to:total?Math.min(offset+perPage,total):null };
