@@ -27,7 +27,8 @@ export function CategoryShowcase({ section, categories }: { section: HomepageSec
   const tiles: any[] = section.content?.tiles ?? [];
   const resolved = tiles.map((t) => {
     const c = t.categoryId ? categories.find((x) => x.id === t.categoryId) : undefined;
-    return { ...t, title: t.title ?? c?.title, subtitle: t.subtitle ?? c?.subtitle, image: t.image ?? c?.image, href: t.href ?? `/shop?category=${c?.slug}` };
+    // Admin-managed category content takes priority; bundled artwork is only a fallback.
+    return { ...t, title: c?.title ?? t.title, subtitle: c?.subtitle ?? t.subtitle, image: c?.image || t.image, href: t.href ?? `/shop?category=${c?.slug}` };
   });
   return (
     <section id={section.id} className="scroll-mt-28 bg-[#0b0b0c] py-10 text-white md:py-14 lg:scroll-mt-40">
