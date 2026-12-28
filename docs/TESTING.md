@@ -2,10 +2,10 @@
 
 ## Automated CI
 
-The Cloudflare Preview branch is checked by GitHub Actions. The latest full frontend/Worker regression run before the Gateway pin update was run `52304896283` on commit `e349c911bfdaafd7ff42faf3327af0bd246b8423`:
+The Cloudflare Preview branch is checked by GitHub Actions. The latest full frontend/Worker regression run before the Gateway pin update was run `52305731611` on commit `a7d63845d49010846070d884918a6b14879a93a6`:
 
 - Locked dependency installation: passed.
-- Worker admin CSRF regression tests: **7 passed, 0 failed**.
+- Worker admin CSRF regression tests: **11 passed, 0 failed**.
 - TypeScript check (`npm run typecheck`): passed with no diagnostics.
 - Vite production build: passed.
 - Preview `frontend/dist` output: committed successfully as `46f48d8c6795719ffc0c427a4fa27a49a455e766`.
@@ -23,14 +23,17 @@ Tests live at `worker/tests/admin-csrf.test.mjs` and use Node's built-in test ru
 - Product create, update and archive.
 - Category create, update and delete.
 - Personal preference update.
+- Brand deletion.
+- Coupon deactivation.
+- Banner deactivation and content-page archival.
 
-The first run before the Worker fix failed all seven cases (the writes were accepted). After the fix, all seven pass. CSRF is checked after authentication/permission checks and before parsing or mutating data.
+The initial seven cases failed before the first Worker fix because the writes were accepted. Four additional deletion/deactivation cases then exposed missing guards in brand, coupon, banner and content routes. After adding those guards, all eleven tests pass. CSRF is checked after authentication/permission checks and before any data mutation.
 
 ## Cloudflare Preview deployment
 
 Verified from Cloudflare resource APIs on 2026-12-28:
 
-- `pc-faster-store-preview-api` content was updated successfully; its existing `DB` D1 binding and `BOOTSTRAP_TOKEN` secret metadata were not replaced.
+- `pc-faster-store-preview-api` content was updated successfully at 2026-12-28T13:34:04Z; its existing `DB` D1 binding and `BOOTSTRAP_TOKEN` secret metadata were not replaced.
 - `pc-faster-storefront-preview` content was updated successfully; its existing `API` service binding was retained.
 - Gateway `FRONTEND_BUILD` is pinned to the generated Build commit `46f48d8c6795719ffc0c427a4fa27a49a455e766`.
 - Preview storefront remains `https://pc-faster-storefront-preview.mmqb2002-04f.workers.dev`.
