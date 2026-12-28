@@ -52,6 +52,7 @@ function CatalogBootstrap() {
   const [status, setStatus] = useState<"loading" | "error" | "ready">("loading");
   const [loadError, setLoadError] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const [, setStorefrontRevision] = useState(0);
 
   useEffect(() => {
     // Admin and first-owner setup must never depend on public storefront catalog availability.
@@ -206,13 +207,19 @@ function CatalogBootstrap() {
       if (categoryRows === null && productPayload === null) return;
 
       const storefrontResult = await storefrontTask;
-      if (!active || !storefrontResult.ok) return;
+      if (!active) return;
+      if (!storefrontResult.ok) {
+        setLoadError("اطلاعات تنظیمات، بنرها و محتوای فروشگاه دریافت نشد: " + String(storefrontResult.error?.message || storefrontResult.error));
+        setStatus("error");
+        return;
+      }
       const storefront = storefrontResult.value;
       const homepage = storefront.settings?.find((setting) => setting.key === "homepage_sections")?.value;
       const settings = Object.fromEntries((storefront.settings || []).map((setting) => [setting.key, setting.value]));
       setRemoteHomepageSections(Array.isArray(homepage) ? homepage : []);
       setRemoteStorefront(settings, storefront.shipping_methods || [], storefront.banners || []);
       setRemoteContentPages(storefront.pages || []);
+      setStorefrontRevision(value => value + 1);
     };
 
     void loadCatalog().catch((error) => {
