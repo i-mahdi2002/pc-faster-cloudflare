@@ -308,13 +308,8 @@ option { background: var(--color-surface); color: var(--color-text); }
 .product-card-add { min-width: 40px; min-height: 40px; }
 .product-card-add-label { white-space: nowrap; }
 @container product-card (max-width: 270px) {
-  .product-card-add { min-width: 0; padding-inline: 3px; gap: 3px; font-size: 10px; }
-  .product-card-add-label { display: inline; }
-}
-.pcf-toast { backdrop-filter: blur(14px); border-color: rgb(16 185 129 / .28); }
-@media (prefers-reduced-motion: no-preference) {
-  .pcf-toast { animation: pcf-toast-in .22s ease-out both; }
-  @keyframes pcf-toast-in { from { opacity: 0; transform: translate(-50%, -10px) scale(.98); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
+  .product-card-add { width: 40px; height: 40px; min-width: 40px; padding: 0; justify-self: center; gap: 0; }
+  .product-card-add-label { display: none; }
 }
 .discount-badge { background: #ef4056 !important; color: #fff !important; }
 
