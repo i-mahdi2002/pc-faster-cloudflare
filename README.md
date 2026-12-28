@@ -1,75 +1,75 @@
 # PC FASTER — Cloudflare Preview Storefront
 
-PC FASTER is a Persian RTL ecommerce storefront for PC components, gaming systems and workstation hardware. The Cloudflare project is developed and verified in an isolated Preview environment; Production resources are intentionally kept separate.
+PC FASTER is a Persian RTL ecommerce storefront. The original repository `i-mahdi2002/pc-faster` is the visual/interaction reference; this repository adapts its data and session layers to Cloudflare Workers and D1. All work in this branch targets Preview only.
 
 ## Architecture
 
 - **Frontend:** React, TypeScript, Vite and Tailwind CSS.
-- **Store/API:** Cloudflare Workers.
+- **Runtime:** Cloudflare Workers + Workers Static Assets.
 - **Database:** Cloudflare D1.
 - **Storefront worker:** `pc-faster-storefront-preview`.
 - **API worker:** `pc-faster-store-preview-api`.
 - **Preview database:** `pc-faster-store-preview-db`.
-- **Source repository:** `i-mahdi2002/pc-faster-cloudflare`.
-- **Development branch:** `cloudflare-development`.
+- **Source repository:** `i-mahdi2002/pc-faster-cloudflare`, branch `cloudflare-development`.
 
-The storefront worker serves a versioned **Cloudflare Workers Static Assets** bundle (including SPA route fallback) and forwards `/api/*` and `/sanctum/*` requests to the Preview API Worker through a service binding. The asset manifest for the current Preview build is tracked at `docs/preview-assets-manifest.json`; no public GitHub raw URL or private-repository token is needed at runtime.
+The storefront Worker serves the versioned static asset bundle and forwards `/api/*` and `/sanctum/*` to the Preview API Worker through a service binding. The `/sanctum/csrf-cookie` path is a compatibility endpoint; authentication and authorization are implemented by the Worker.
 
-## Preview safety and real catalog data
+## Public catalog and demo data
 
 - Public product list and product-detail endpoints exclude rows marked `is_demo=1`.
-- Existing sample products remain isolated in the Preview database for admin development, but are not published to the public catalog.
-- A product must be entered and verified through the admin catalog before it can appear in the public store.
-- Static sample marketing sections, sample magazine articles, placeholder service/gallery entries, sample contact numbers and fake footer badges are not used as live storefront content.
-- Homepage sections, banners, CMS pages, store profile, bank-transfer details and shipping methods are loaded from the Preview API.
-- If no real homepage sections are published, the storefront shows a neutral empty state and live database categories instead of hardcoded sample products.
+- Demo products remain available only for administrator development and must not be changed to verified merely to fill the public catalog.
+- A product becomes public only when it is explicitly marked non-demo, active, linked to an active category and has verified commercial data.
+- The storefront loads categories and paginated products from the public API.
+- Product list/detail data includes images, specifications, variants, warranties and inventory aggregates when those records are configured in D1.
+- If no verified products are published, the shop shows an honest empty state. If no homepage sections are published, the homepage displays a neutral management notice rather than local sample sections.
 
-Do not mark demo products as real merely to make the catalog look populated. Import verified product names, specifications, prices, stock and images first.
+## Preview data requirements
+
+The Preview database must be configured before this environment can represent a working shop. Do not invent product names, specifications, SKU, prices, stock, images, customer reviews, phone numbers, addresses, bank information or shipping prices.
+
+The migration audit found the following current data state:
+- 43 product records, all marked demo; zero verified public products.
+- 16 active categories and 23 active brands.
+- 43 image records, but no product attributes, variants or warranties.
+- No saved store profile or bank-transfer settings.
+- Three banners, all inactive; four CMS pages, none published.
+- No D1 navigation rows.
+- One active coordination-only shipping method (`quote`) with zero displayed price; it is not a claim of free shipping.
+- No orders or active sessions at the time of the audit.
+
+The public shop being empty is therefore expected from the current data state; it is not proof of an image/CDN failure.
 
 ## First Owner setup
 
-1. Open the Preview storefront and visit `/admin/setup`.
-2. Complete the Cloudflare Access email one-time password challenge for `mmqb2002@gmail.com`.
-3. Enter the Owner display name, choose a password of at least 16 characters, repeat it, and submit the form. Do not send the password to anyone or store it in Git.
-4. Sign in at `/admin` with the Owner email and the password chosen in the setup form.
+1. Open Preview and visit `/admin/setup`.
+2. Complete the Cloudflare Access email one-time password challenge for the configured Owner identity.
+3. Enter the Owner display name and choose a password of at least 16 characters.
+4. Sign in at `/admin`.
 
-The storefront and bootstrap API use the same origin. Cloudflare Access protects both the setup page and the bootstrap endpoint. The API independently verifies the signed Access JWT (signature, issuer, application audience, validity period and exact Owner email) before it can create the first Super Admin. The password is PBKDF2-hashed with a random salt. A conditional D1 transaction allows only one successful bootstrap; the setup is permanently locked after the Owner is created. There is no manual bootstrap token or `BOOTSTRAP_TOKEN` secret. The Production Worker and database are not used by this flow.
+The setup page and bootstrap API are protected by Cloudflare Access. The API independently verifies the signed Access JWT before creating the first Super Admin and only permits one successful bootstrap. Do not share the password or any Access assertion in Git or chat. Owner creation must not be assumed until the protected setup form has succeeded.
 
-## Admin accounts and customer accounts
+## Current administrator UI coverage
 
-After the Owner signs in:
+The current React admin interface has working screens for:
+- Overview.
+- Basic products list/search/pagination, create, update and archive, including the explicit demo/verified checkbox.
+- Categories: view, create, update and protected delete.
+- Personal and permission-gated global panel preferences.
 
-- Use **مدیران و دسترسی‌ها** to create the two admin accounts. Passwords must be at least 16 characters. Assign only the required roles:
-  - Catalog/inventory admin: `catalog-manager` + `inventory-manager`.
-  - Orders/content admin: `order-manager` + `content-manager`.
-- Use **مشتریان** to create the two Preview customer accounts. Passwords must be at least 10 characters.
-- Customer self-registration and sign-in are also available through **حساب کاربری**.
-- Administrator accounts are excluded from the customer list.
+The sidebar also shows other modules, but the following screens are not yet complete in the frontend: orders, inventory, customers, reviews, discounts, content management, analytics and administrator/role management. The Worker has permission-protected API routes for many of these areas; API availability does not mean the UI workflow is complete.
 
-Use reserved test addresses such as `example.invalid` for Preview-only test users. Do not use real customer addresses for test fixtures.
+The product editor does not yet provide full image upload/order management, attribute/specification editing, variant and warranty management, brand selection or inventory quantity editing.
 
-## Store configuration and checkout
+## Store profile, checkout and content management
 
-Before accepting a real Preview order:
+The API has protected endpoints for store profile/bank-transfer settings, homepage sections, banners, CMS pages, and shipping methods. The current admin UI does not yet expose all of these management screens. In particular:
+- No store profile or bank-transfer data is currently configured in Preview.
+- Checkout is expected to remain blocked until valid account-holder and card/IBAN information are configured.
+- The active payment method is manual bank transfer with receipt upload; the online gateway remains disabled.
+- Shipping must be configured with real prices and descriptions; the initial `quote` method is coordination-only.
+- Published CMS pages and active banners are served publicly. No local homepage mock sections are used as fallback.
 
-1. In **اطلاعات فروشگاه و پرداخت**, set the store name, support phone, support email, address and business hours.
-2. Enter the official bank name, account holder, card number and/or IBAN. The checkout remains disabled until a valid account holder and card/IBAN are configured.
-3. In **روش‌های ارسال**, configure real shipping methods and prices. The initial `quote` method is explicitly a coordination-only option with a zero displayed charge; it is not a claim that shipping is free.
-4. The active payment method is manual bank transfer with receipt upload. The online gateway option remains disabled until a real gateway is configured.
-5. Customers upload a JPEG, PNG or WebP receipt (maximum 512 KiB). The receipt is stored in the Preview D1 receipt table and must be reviewed by an authorized admin.
-6. Approving a receipt marks the payment successful and the order paid. Processing/shipping transitions are blocked until payment is successful.
-
-No bank account details, shipping prices, gateway credentials or product prices should be invented.
-
-## Content management
-
-- **مدیریت صفحه اصلی:** JSON editor for the ordered, visible homepage section list stored in `store_settings.homepage_sections`.
-- **محتوا و بنرها:** manage banners and CMS pages. Only published pages are served publicly.
-- **اطلاعات فروشگاه و پرداخت:** manage public store profile and bank-transfer instructions.
-- **روش‌های ارسال:** create, edit and deactivate shipping methods.
-- **محصولات / دسته‌بندی‌ها / انبار / سفارش‌ها / مشتریان / دیدگاه‌ها / تخفیف‌ها / گزارش‌ها:** use the admin APIs and live D1 records.
-
-The public footer and navigation are derived from the configured store profile and active database categories; no sample contact details or hardcoded demo links are displayed.
+Main navigation and mobile quick navigation, Footer columns/legal links, and the editorial service/gallery data still have local frontend definitions. They are **not yet fully manageable from the admin UI**. Do not claim that every storefront element is CMS-managed until the navigation/Footer/service/gallery management flows are completed.
 
 ## Development and verification
 
@@ -84,14 +84,16 @@ npm run build
 Worker regression tests:
 
 ```bash
-node --test worker/tests/admin-csrf.test.mjs
+node --test worker/tests/*.test.mjs
 ```
 
-The GitHub Actions workflow runs the Worker CSRF regression tests, Preview HTTP smoke tests (`/healthz`, categories, products), TypeScript typecheck and production-mode frontend build. The workflow publishes only the Preview build output.
+GitHub Actions runs Worker tests, Preview HTTP smoke tests, TypeScript typecheck, production build, asset/SPA checks and a browser test. The browser test currently opens the already deployed Preview URL.
+
+**Important deployment limitation:** the workflow builds the frontend, generates the asset manifest and commits the build output, but does not deploy a new Worker version or activate the just-built assets. A green CI run does not mean the latest source is live on Cloudflare. Verify the active Worker version/source annotation independently before reporting a deployed fix.
 
 ## Environment boundary
 
-- Work on `cloudflare-development` and the Preview Workers/D1 database.
-- Do not point Preview at Production D1.
-- Do not deploy Preview test accounts, sample products or unverified content to Production.
-- Keep API tokens and Worker secrets in Cloudflare Secrets or GitHub Actions Secrets; never commit them.
+- Work on `cloudflare-development` and Preview Workers/D1 only.
+- Never point Preview at Production D1.
+- Do not publish Preview test accounts, demo products or unverified content to Production.
+- Keep API tokens and Worker secrets in Cloudflare Secrets/GitHub Actions Secrets; never commit them.
