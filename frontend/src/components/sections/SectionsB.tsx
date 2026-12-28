@@ -140,7 +140,7 @@ export function MonitorShowcase({ section, products }: { section: HomepageSectio
   const c = section.content ?? {};
   return (
     <SectionShell section={section}>
-      <div className="grid gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
+      <div className={cn("grid gap-4", products.length > 0 && "lg:grid-cols-[300px_minmax(0,1fr)]")}>
         <Link to={section.cta?.href ?? "/shop?category=monitor"} className="group relative min-h-[220px] overflow-hidden rounded-3xl bg-bg lg:min-h-full">
           <Img src={section.image} className="transition duration-700 group-hover:scale-105" />
           <div className="absolute inset-0 bg-gradient-to-t from-[#1a0d3a] via-[#1a0d3a]/50 to-transparent" />
