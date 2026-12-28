@@ -1,215 +1,47 @@
 {
-  "/assets/cooler-1-CywKIsYR.jpg": {
-    "hash": "5d9a863cd8f36d406e42c573686752c4",
-    "size": 34205
-  },
-  "/assets/cpu-chip-DX33QpE7.jpg": {
-    "hash": "7d03cf322d7e373388f382add07e9716",
-    "size": 15746
-  },
-  "/assets/cpu-ryzen-Cyv2Tqhs.jpg": {
-    "hash": "ff0d97493847f637d315211ed72afdfe",
-    "size": 24268
-  },
-  "/assets/g-cooling-BBuPES3r.jpg": {
-    "hash": "dee9a1ff1730da5e1cd00c91df6fdcdc",
-    "size": 147172
-  },
-  "/assets/g-cooling-detail-BiAw7G-Q.jpg": {
-    "hash": "d22648a1a1edb4707bcf702a4c89d1ef",
-    "size": 40026
-  },
-  "/assets/g-custom-loop-Dhk8JhDa.jpg": {
-    "hash": "4a2ce96d8802a53480f365e5ceaf4421",
-    "size": 139814
-  },
-  "/assets/g-glass-D20m_3hQ.jpg": {
-    "hash": "6e74f5b095b6203b21512097d6e4cbb5",
-    "size": 54132
-  },
-  "/assets/g-liquid-GYh8j3Tw.jpg": {
-    "hash": "a3a1784f43815202e13da564d8e3a979",
-    "size": 103945
-  },
-  "/assets/g-rgb-hw-DDsWJt8h.jpg": {
-    "hash": "0a985cfed0584ca66d227cd642c89190",
-    "size": 94492
-  },
-  "/assets/gpu-1-CkIeOoDD.jpg": {
-    "hash": "e33f3d83957b3cd260ab5b912eec56d8",
-    "size": 25810
-  },
-  "/assets/gpu-2-Kyuv0F_J.jpg": {
-    "hash": "a23e4127adbda6c8b1e126142633be15",
-    "size": 42195
-  },
-  "/assets/gpu-3-BF06kGKw.jpg": {
-    "hash": "16419fd295bd90c61fb82132f1eaedbc",
-    "size": 24916
-  },
-  "/assets/gpu-4-CuhHHRiY.jpg": {
-    "hash": "2eb57d94105e9b556ba155c28092cdac",
-    "size": 40102
-  },
-  "/assets/gpu-5-B7VTiBvs.jpg": {
-    "hash": "773c87e67ac665bf9d809d265acb3ca5",
-    "size": 41584
-  },
-  "/assets/gpu-6-pJOv2cf6.jpg": {
-    "hash": "705cbf543e29d617adfc3b5df2d1cf5e",
-    "size": 20600
-  },
-  "/assets/gs-blue-led-CrHHQl56.jpg": {
-    "hash": "5c574bcb988b5203d79df69de9acb8c5",
-    "size": 115610
-  },
-  "/assets/gs-dark-room-EmuulasA.jpg": {
-    "hash": "761f9cfd42438739930c23544377b866",
-    "size": 78421
-  },
-  "/assets/gs-led-fans-BtX-S8vl.jpg": {
-    "hash": "76c1eb7fa7daf0ed594ad4b5da9238e0",
-    "size": 72136
-  },
-  "/assets/gs-nzxt-O4tQ8qKu.jpg": {
-    "hash": "1ed0bb6d65feb08d74f93fc833eb375d",
-    "size": 38713
-  },
-  "/assets/gs-rgb-closeup-CFNtJwt1.jpg": {
-    "hash": "c8a6d6323837a6007d6ff64b3052af5e",
-    "size": 49212
-  },
-  "/assets/gs-rgb-dark-Blbo5PDt.jpg": {
-    "hash": "c1e2f951b89c84dc0ff64c6a0e60142b",
-    "size": 44801
+  "/index.html": {
+    "hash": "39cefae27a72cac21895db123f80175d",
+    "size": 2402
   },
   "/assets/gs-rgb-desk-ns_hw-S8.jpg": {
     "hash": "fc89a0bf47d39719022a5984bbf67f7b",
     "size": 76503
   },
-  "/assets/headset-white-DRP1Fyoi.jpg": {
-    "hash": "3ced99e3200fad0ef4017c36763652a9",
-    "size": 26922
+  "/assets/gs-led-fans-BtX-S8vl.jpg": {
+    "hash": "76c1eb7fa7daf0ed594ad4b5da9238e0",
+    "size": 72136
   },
-  "/assets/icons-vendor-Q-_nUpVT.js": {
-    "hash": "c5442ebdf435eed187172ba6d0e006dd",
-    "size": 28692
-  },
-  "/assets/index-CONKF-gW.css": {
-    "hash": "19bd5c6a0be3e9a0ccf959cb5e804d80",
-    "size": 108779
-  },
-  "/assets/kb-black-BjIvGJFm.jpg": {
-    "hash": "3cd4eec0152fc098e2d936f65086058e",
-    "size": 39868
-  },
-  "/assets/kb-purple-Bjk6ik3n.jpg": {
-    "hash": "d0045a51e869f0dceff766ecd33b8a8c",
-    "size": 24602
-  },
-  "/assets/kb-rgb-XbDpmprD.jpg": {
-    "hash": "91297f192e29609c455a0d3bb76e2174",
-    "size": 13118
-  },
-  "/assets/mb-intel-CSYLkNZp.jpg": {
-    "hash": "db424a8e133b09d33e6a170f64670e22",
-    "size": 34285
-  },
-  "/assets/mb-ryzen-DPfBZB3Q.jpg": {
-    "hash": "b46c0cb046228edc2a85b5049d6c265b",
-    "size": 29187
+  "/assets/g-rgb-hw-DDsWJt8h.jpg": {
+    "hash": "0a985cfed0584ca66d227cd642c89190",
+    "size": 94492
   },
   "/assets/mic-1-CCrQpzyj.jpg": {
     "hash": "8a4d93544a225a8d87c515a244e88462",
     "size": 26936
   },
-  "/assets/mic-2-QCuVej1a.jpg": {
-    "hash": "4384c45de406a89b8dd7963b6498bfea",
-    "size": 30724
-  },
-  "/assets/mon-curved-rgb-BbB_MSRj.jpg": {
-    "hash": "99f8c3e588ee9d800ce21e77b5cdd208",
-    "size": 30732
-  },
-  "/assets/mon-edit-CUzRVyvf.jpg": {
-    "hash": "528476176ad2dea299b248dc6114004c",
-    "size": 35197
-  },
-  "/assets/mon-headset-Krt1cune.jpg": {
-    "hash": "18555e778a13a623043bac727d88ed71",
-    "size": 86061
-  },
-  "/assets/mon-home-CgAMeR0f.jpg": {
-    "hash": "adbce94a48218eb95832e7e15203c6bc",
-    "size": 49274
-  },
-  "/assets/mon-multi-tkkEC3p6.jpg": {
-    "hash": "b476bce87797e92eaa8ce27bff1f5959",
-    "size": 51534
-  },
-  "/assets/mon-racing-DvRP7xeS.jpg": {
-    "hash": "8cea0b21a00218a5c70d43a6272a927f",
-    "size": 122551
-  },
-  "/assets/mouse-acer-CfuEslkx.jpg": {
-    "hash": "ec5d69f5b36e2f3b6d3c5fd406be6a7f",
-    "size": 67729
-  },
-  "/assets/mouse-headphones-qS3j1Bvp.jpg": {
-    "hash": "2d3fb90b579bd49ed8e50dec7bd8e074",
-    "size": 49360
-  },
-  "/assets/mouse-rgb-Dzmb5mje.jpg": {
-    "hash": "d605dc6f57bf242eb62f6bdcf8aecd78",
-    "size": 33919
-  },
-  "/assets/mousepad-hKcAaCgA.jpg": {
-    "hash": "d1a221d3a43f66af1fecd261c71c67e3",
-    "size": 46401
-  },
-  "/assets/ram-1-DXEbx0Gg.jpg": {
-    "hash": "88d40f0bedab1c5e9436a84d0e90b35b",
-    "size": 49149
+  "/assets/vazirmatn-arabic-wght-normal-Cafbb7Zc.woff2": {
+    "hash": "9e4362e5ce733c697fac13a669f30b40",
+    "size": 46308
   },
   "/assets/ram-2-CRa3eEtZ.jpg": {
     "hash": "22443374084a78d0a44bc05d14835a2f",
     "size": 20242
   },
-  "/assets/react-vendor-6RWF-rzJ.js": {
-    "hash": "5448e80de65c13e1d559478c0e107907",
-    "size": 192347
+  "/assets/headset-white-DRP1Fyoi.jpg": {
+    "hash": "3ced99e3200fad0ef4017c36763652a9",
+    "size": 26922
   },
-  "/assets/ssd-1-B2FBcVZd.jpg": {
-    "hash": "7ce701e3cbaa7eaf5491475c8208736c",
-    "size": 58249
+  "/assets/g-cooling-BBuPES3r.jpg": {
+    "hash": "dee9a1ff1730da5e1cd00c91df6fdcdc",
+    "size": 147172
   },
-  "/assets/ssd-2-BF9N7DBY.jpg": {
-    "hash": "cf1989318d941f30c1f47354a83acd47",
-    "size": 18122
+  "/assets/gpu-3-BF06kGKw.jpg": {
+    "hash": "16419fd295bd90c61fb82132f1eaedbc",
+    "size": 24916
   },
-  "/assets/sv-assembly-C_Ah98m1.jpg": {
-    "hash": "ec2f472ee0cb767579ed6aeb661ed72e",
-    "size": 42674
-  },
-  "/assets/sv-cpu-CHurUHpu.jpg": {
-    "hash": "71fdd1ece066f7d86d96ab9f97172351",
-    "size": 57325
-  },
-  "/assets/sv-motherboard-6WVDkWpd.jpg": {
-    "hash": "4919f439ba54efcb72ac448ad86d750b",
-    "size": 65398
-  },
-  "/assets/three-vendor-syEyqQ0G.js": {
-    "hash": "9248763f8e55ebf3a74a78e62b509f28",
-    "size": 555936
-  },
-  "/assets/vazirmatn-arabic-wght-normal-Cafbb7Zc.woff2": {
-    "hash": "9e4362e5ce733c697fac13a669f30b40",
-    "size": 46308
-  },
-  "/assets/vazirmatn-latin-ext-wght-normal-tDTa1Fj6.woff2": {
-    "hash": "1451f4a76c9c2f455edb43a5e36005c6",
-    "size": 21860
+  "/assets/ws-video-B2S5n8-s.jpg": {
+    "hash": "47e079e3c762bb0d48ad79c1adc5426d",
+    "size": 39620
   },
   "/assets/vazirmatn-latin-wght-normal-BFexNX-K.woff2": {
     "hash": "d8c65a931d50ce0a06516bec3cb4a088",
@@ -219,24 +51,192 @@
     "hash": "00b0ec704732af2a37fe5c6231eb2f92",
     "size": 25479
   },
-  "/assets/ws-curved-edit-DXiqmIX1.jpg": {
-    "hash": "5e1ecd5b3216996aff20b9006a2686be",
-    "size": 49891
+  "/assets/vazirmatn-latin-ext-wght-normal-tDTa1Fj6.woff2": {
+    "hash": "1451f4a76c9c2f455edb43a5e36005c6",
+    "size": 21860
+  },
+  "/assets/kb-purple-Bjk6ik3n.jpg": {
+    "hash": "d0045a51e869f0dceff766ecd33b8a8c",
+    "size": 24602
+  },
+  "/assets/mon-racing-DvRP7xeS.jpg": {
+    "hash": "8cea0b21a00218a5c70d43a6272a927f",
+    "size": 122551
+  },
+  "/assets/cooler-1-CywKIsYR.jpg": {
+    "hash": "5d9a863cd8f36d406e42c573686752c4",
+    "size": 34205
+  },
+  "/assets/sv-assembly-C_Ah98m1.jpg": {
+    "hash": "ec2f472ee0cb767579ed6aeb661ed72e",
+    "size": 42674
+  },
+  "/assets/cpu-chip-DX33QpE7.jpg": {
+    "hash": "7d03cf322d7e373388f382add07e9716",
+    "size": 15746
+  },
+  "/assets/gs-rgb-closeup-CFNtJwt1.jpg": {
+    "hash": "c8a6d6323837a6007d6ff64b3052af5e",
+    "size": 49212
+  },
+  "/assets/g-glass-D20m_3hQ.jpg": {
+    "hash": "6e74f5b095b6203b21512097d6e4cbb5",
+    "size": 54132
+  },
+  "/assets/index-DeHbsi50.js": {
+    "hash": "4d34df5421470e4320d71c20e64e875d",
+    "size": 261884
+  },
+  "/assets/icons-vendor-_c9yHC6k.js": {
+    "hash": "1a23fb030e5d0df74ac4a81728dc6e68",
+    "size": 28692
+  },
+  "/assets/gpu-2-Kyuv0F_J.jpg": {
+    "hash": "a23e4127adbda6c8b1e126142633be15",
+    "size": 42195
+  },
+  "/assets/gs-rgb-dark-Blbo5PDt.jpg": {
+    "hash": "c1e2f951b89c84dc0ff64c6a0e60142b",
+    "size": 44801
+  },
+  "/assets/gpu-1-CkIeOoDD.jpg": {
+    "hash": "e33f3d83957b3cd260ab5b912eec56d8",
+    "size": 25810
+  },
+  "/assets/ssd-1-B2FBcVZd.jpg": {
+    "hash": "7ce701e3cbaa7eaf5491475c8208736c",
+    "size": 58249
   },
   "/assets/ws-editor-C5n9hPtS.jpg": {
     "hash": "cc1385ded0c139548c188c686b12d4b4",
     "size": 106270
   },
-  "/assets/ws-video-B2S5n8-s.jpg": {
-    "hash": "47e079e3c762bb0d48ad79c1adc5426d",
-    "size": 39620
+  "/assets/three-vendor-syEyqQ0G.js": {
+    "hash": "9248763f8e55ebf3a74a78e62b509f28",
+    "size": 555936
   },
-  "/index.html": {
-    "hash": "c43f4dde8c25eebc8a56546eb86a2b20",
-    "size": 2402
+  "/assets/mb-ryzen-DPfBZB3Q.jpg": {
+    "hash": "b46c0cb046228edc2a85b5049d6c265b",
+    "size": 29187
   },
-  "/assets/index-DTzl4bnf.js": {
-    "hash": "eadc49acd4be558c1dcb6563e8e177bc",
-    "size": 256331
+  "/assets/g-cooling-detail-BiAw7G-Q.jpg": {
+    "hash": "d22648a1a1edb4707bcf702a4c89d1ef",
+    "size": 40026
+  },
+  "/assets/gpu-4-CuhHHRiY.jpg": {
+    "hash": "2eb57d94105e9b556ba155c28092cdac",
+    "size": 40102
+  },
+  "/assets/mon-home-CgAMeR0f.jpg": {
+    "hash": "adbce94a48218eb95832e7e15203c6bc",
+    "size": 49274
+  },
+  "/assets/index-BC6RQDof.css": {
+    "hash": "d49095eeae7a3db3f28208f6a063d18d",
+    "size": 109153
+  },
+  "/assets/mouse-rgb-Dzmb5mje.jpg": {
+    "hash": "d605dc6f57bf242eb62f6bdcf8aecd78",
+    "size": 33919
+  },
+  "/assets/mon-edit-CUzRVyvf.jpg": {
+    "hash": "528476176ad2dea299b248dc6114004c",
+    "size": 35197
+  },
+  "/assets/ssd-2-BF9N7DBY.jpg": {
+    "hash": "cf1989318d941f30c1f47354a83acd47",
+    "size": 18122
+  },
+  "/assets/mouse-acer-CfuEslkx.jpg": {
+    "hash": "ec5d69f5b36e2f3b6d3c5fd406be6a7f",
+    "size": 67729
+  },
+  "/assets/g-liquid-GYh8j3Tw.jpg": {
+    "hash": "a3a1784f43815202e13da564d8e3a979",
+    "size": 103945
+  },
+  "/assets/kb-rgb-XbDpmprD.jpg": {
+    "hash": "91297f192e29609c455a0d3bb76e2174",
+    "size": 13118
+  },
+  "/assets/sv-cpu-CHurUHpu.jpg": {
+    "hash": "71fdd1ece066f7d86d96ab9f97172351",
+    "size": 57325
+  },
+  "/assets/gpu-5-B7VTiBvs.jpg": {
+    "hash": "773c87e67ac665bf9d809d265acb3ca5",
+    "size": 41584
+  },
+  "/assets/mon-curved-rgb-BbB_MSRj.jpg": {
+    "hash": "99f8c3e588ee9d800ce21e77b5cdd208",
+    "size": 30732
+  },
+  "/assets/mouse-headphones-qS3j1Bvp.jpg": {
+    "hash": "2d3fb90b579bd49ed8e50dec7bd8e074",
+    "size": 49360
+  },
+  "/assets/ws-curved-edit-DXiqmIX1.jpg": {
+    "hash": "5e1ecd5b3216996aff20b9006a2686be",
+    "size": 49891
+  },
+  "/assets/gs-blue-led-CrHHQl56.jpg": {
+    "hash": "5c574bcb988b5203d79df69de9acb8c5",
+    "size": 115610
+  },
+  "/assets/kb-black-BjIvGJFm.jpg": {
+    "hash": "3cd4eec0152fc098e2d936f65086058e",
+    "size": 39868
+  },
+  "/assets/g-custom-loop-Dhk8JhDa.jpg": {
+    "hash": "4a2ce96d8802a53480f365e5ceaf4421",
+    "size": 139814
+  },
+  "/assets/mousepad-hKcAaCgA.jpg": {
+    "hash": "d1a221d3a43f66af1fecd261c71c67e3",
+    "size": 46401
+  },
+  "/assets/ram-1-DXEbx0Gg.jpg": {
+    "hash": "88d40f0bedab1c5e9436a84d0e90b35b",
+    "size": 49149
+  },
+  "/assets/gpu-6-pJOv2cf6.jpg": {
+    "hash": "705cbf543e29d617adfc3b5df2d1cf5e",
+    "size": 20600
+  },
+  "/assets/cpu-ryzen-Cyv2Tqhs.jpg": {
+    "hash": "ff0d97493847f637d315211ed72afdfe",
+    "size": 24268
+  },
+  "/assets/mon-multi-tkkEC3p6.jpg": {
+    "hash": "b476bce87797e92eaa8ce27bff1f5959",
+    "size": 51534
+  },
+  "/assets/mic-2-QCuVej1a.jpg": {
+    "hash": "4384c45de406a89b8dd7963b6498bfea",
+    "size": 30724
+  },
+  "/assets/react-vendor-6RWF-rzJ.js": {
+    "hash": "5448e80de65c13e1d559478c0e107907",
+    "size": 192347
+  },
+  "/assets/sv-motherboard-6WVDkWpd.jpg": {
+    "hash": "4919f439ba54efcb72ac448ad86d750b",
+    "size": 65398
+  },
+  "/assets/mb-intel-CSYLkNZp.jpg": {
+    "hash": "db424a8e133b09d33e6a170f64670e22",
+    "size": 34285
+  },
+  "/assets/gs-dark-room-EmuulasA.jpg": {
+    "hash": "761f9cfd42438739930c23544377b866",
+    "size": 78421
+  },
+  "/assets/gs-nzxt-O4tQ8qKu.jpg": {
+    "hash": "1ed0bb6d65feb08d74f93fc833eb375d",
+    "size": 38713
+  },
+  "/assets/mon-headset-Krt1cune.jpg": {
+    "hash": "18555e778a13a623043bac727d88ed71",
+    "size": 86061
   }
 }
