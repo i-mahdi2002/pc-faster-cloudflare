@@ -37,5 +37,3 @@ export const dataProvider = {
   getGallery: (ids?: string[]) => (ids ? ids.map((i) => gallery.find((g) => g.id === i)).filter(Boolean) : gallery) as typeof gallery,
 };
 export type DataProvider = typeof dataProvider;
-
-export { hydrateCatalogFromApi, isCatalogApiConnected } from "./live-catalog";

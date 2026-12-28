@@ -1,6 +1,6 @@
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { SlidersHorizontal, X, ChevronLeft, ChevronDown, PackageCheck, Search, ArrowUpDown, RotateCcw } from "lucide-react";
-import { dataProvider, isCatalogApiConnected } from "@/data";
+import { dataProvider } from "@/data";
 import { useRoute, Link } from "@/lib/router";
 import { Container } from "@/components/ui/primitives";
 import { ProductCard } from "@/components/ui/ProductCard";
@@ -26,7 +26,7 @@ export function ShopPage() {
   const [brands, setBrands] = useState<string[]>([]), [onlyStock, setOnlyStock] = useState(false), [onlyDiscount, setOnlyDiscount] = useState(false), [specFilters, setSpecFilters] = useState<string[]>([]);
   const [minPrice, setMinPrice] = useState<number>(0), [maxPrice, setMaxPrice] = useState<number | null>(null), [filtersOpen, setFiltersOpen] = useState(false), [filterSearch, setFilterSearch] = useState(""), [expanded, setExpanded] = useState<string[]>(["brand", "spec"]);
   const scopeIds = catQ ? [catQ] : groupQ ? (groups as any)[groupQ] ?? [] : null;
-  const base = dataProvider.getAllProducts().filter((p) => (!scopeIds || scopeIds.includes(p.category)) && (!q || (p.name + " " + p.brand + " " + p.model).toLowerCase().includes(q)));
+  const base = useMemo(() => dataProvider.getAllProducts().filter((p) => (!scopeIds || scopeIds.includes(p.category)) && (!q || `${p.name} ${p.brand} ${p.model}`.toLowerCase().includes(q))), [catQ, groupQ, q]); // eslint-disable-line
   const maxAvailablePrice = Math.max(1, ...base.map(finalPrice));
   const priceLimit = maxPrice ?? maxAvailablePrice;
   const priceFloor = Math.min(minPrice, priceLimit);
@@ -51,7 +51,7 @@ export function ShopPage() {
   </div>;
 
   return <div className="catalog-page commerce-light-page min-h-screen bg-paper text-ink" dir="rtl">
-    {(!isCatalogApiConnected() || list.some(p => p.contentMode === "demo")) && <div className="border-b border-amber-300 bg-amber-50 px-4 py-3 text-center text-xs leading-6 text-amber-900">{isCatalogApiConnected() ? "این محیط Preview و کاتالوگ آن صرفاً برای آزمایش رابط کاربری است؛ قیمت و موجودی نمونه برای خرید واقعی معتبر نیست." : "کاتالوگ محلی فقط برای پیش‌نمایش است؛ تا اتصال موفق API، قیمت و موجودی برای خرید واقعی تأیید نشده‌اند."}</div>}
+    <div className="border-b border-amber-300 bg-amber-50 px-4 py-3 text-center text-xs leading-6 text-amber-900">کاتالوگ فعلی نمونه آزمایشی است؛ API عمومی محصولات، قیمت و موجودی در بک‌اند موجود نیست و اطلاعات برای خرید واقعی تأیید نشده‌اند.</div>
     <div className="border-b border-[#e8e8ec] bg-white"><Container className="py-3"><nav className="flex flex-wrap items-center gap-1.5 text-[10px] text-[#888]" aria-label="مسیر صفحه"><Link to="/" className="hover:text-[#d9364b]">خانه</Link><ChevronLeft size={12}/><Link to="/products" className="hover:text-[#d9364b]">فروشگاه</Link>{cat && <><ChevronLeft size={12}/><span className="font-bold text-[#444]">{cat.title}</span></>}</nav></Container></div>
     <Container className="py-5 md:py-7">
       <header className="mb-5 border-b border-[#e7e7eb] pb-5"><div className="flex flex-wrap items-end justify-between gap-3"><div><p className="mb-1 text-[11px] font-bold text-[#ef4056]">PC FASTER / فروشگاه</p><h1 className="text-xl font-black text-[#252431] md:text-2xl">{title}</h1><p className="mt-2 text-xs text-[#777]">{faNum(list.length)} کالا برای انتخاب شما</p></div><button onClick={()=>setFiltersOpen(true)} className="flex h-10 items-center gap-2 rounded-lg border border-[#e3e3e8] bg-white px-3 text-xs font-bold lg:hidden"><SlidersHorizontal size={15}/> فیلترها {activeCount>0 && <span className="rounded-full bg-[#ef4056] px-1.5 text-white">{faNum(activeCount)}</span>}</button></div></header>

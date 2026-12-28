@@ -75,6 +75,7 @@ export function ServicesShowcase({ section, services }: { section: HomepageSecti
 /* ---------- D. Workstation / Gaming promo ---------- */
 export function PromoFeature({ section }: { section: HomepageSection }) {
   const c = section.content ?? {};
+  const gaming = section.id === "gaming";
   return (
     <SectionShell section={section} noHead>
       <div className={cn("grid items-center gap-8 lg:grid-cols-2 lg:gap-14", c.layout === "image-end" && "lg:[&>*:first-child]:order-2")}>

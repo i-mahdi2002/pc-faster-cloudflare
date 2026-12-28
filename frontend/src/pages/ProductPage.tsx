@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, Heart, GitCompareArrows, ShoppingCart, ShieldCheck, Truck, Headset, Minus, Plus, Share2, CreditCard, ChevronDown, Info, MessageCircle, ClipboardList, RotateCcw } from "lucide-react";
-import { dataProvider, isCatalogApiConnected } from "@/data";
+import { dataProvider } from "@/data";
 import { Link, useRoute } from "@/lib/router";
 import { useStore } from "@/lib/store";
 import { Img, Container, Carousel, SectionHead } from "@/components/ui/primitives";
@@ -59,7 +59,7 @@ export function ProductPage() {
   };
 
   return <main className="product-page commerce-light-page min-h-screen bg-paper text-ink" dir="rtl">
-    {(p.contentMode === "demo" || !isCatalogApiConnected()) && <div className="border-b border-amber-300 bg-amber-50 px-4 py-3 text-center text-xs leading-6 text-amber-900">{isCatalogApiConnected() ? "این محصول از داده‌های آزمایشی Preview است؛ قیمت، تنوع، ضمانت و موجودی آن برای خرید واقعی معتبر نیست." : "این کالا از کاتالوگ محلی پیش‌نمایش است و هنوز از API تأییدشدهٔ فروشگاه دریافت نشده است."}</div>}
+    <div className="border-b border-amber-300 bg-amber-50 px-4 py-3 text-center text-xs leading-6 text-amber-900">اطلاعات این کالا از کاتالوگ نمونه فرانت‌اند است و قیمت، تنوع، گارانتی و موجودی آن به API واقعی فروشگاه متصل نیست.</div>
     <div className="product-crumb border-b border-paperline bg-paper2">
       <Container className="py-3.5">
         <nav aria-label="مسیر صفحه" className="flex flex-wrap items-center gap-1.5 text-[11px] text-ink2">

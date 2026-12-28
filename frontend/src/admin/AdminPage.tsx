@@ -10,7 +10,6 @@ import {
   adminApi, ApiError, type BackendUser, type CategoryRecord, type Paginated, type ProductRecord,
 } from "@/lib/api/client";
 import "./admin.css";
-import { AdminDataModule } from "./AdminDataModule";
 
 type Section = "overview" | "products" | "categories" | "settings" | "orders" | "inventory" | "customers" | "reviews" | "discounts" | "content" | "analytics" | "admins";
 type Notice = { kind: "success" | "error" | "info"; text: string };
@@ -30,15 +29,15 @@ const inputClass = "admin-field";
 
 const NAV_GROUPS = [
   { title: "مدیریت فروشگاه", items: [
-    ["overview", "نمای کلی", LayoutDashboard, true], ["orders", "سفارش‌ها", ShoppingCart, true],
+    ["overview", "نمای کلی", LayoutDashboard, true], ["orders", "سفارش‌ها", ShoppingCart, false],
     ["products", "محصولات", Package, true], ["categories", "دسته‌بندی‌ها", FolderTree, true],
-    ["inventory", "انبار و موجودی", Boxes, true], ["customers", "مشتریان", Users, true],
+    ["inventory", "انبار و موجودی", Boxes, false], ["customers", "مشتریان", Users, false],
   ] },
   { title: "رشد و ارتباط", items: [
-    ["reviews", "دیدگاه‌ها و پرسش‌ها", MessageSquare, true], ["discounts", "تخفیف‌ها و کدها", Tag, true],
-    ["content", "محتوا و بنرها", Monitor, true], ["analytics", "گزارش‌ها و تحلیل", FileBarChart, true],
+    ["reviews", "دیدگاه‌ها و پرسش‌ها", MessageSquare, false], ["discounts", "تخفیف‌ها و کدها", Tag, false],
+    ["content", "محتوا و بنرها", Monitor, false], ["analytics", "گزارش‌ها و تحلیل", FileBarChart, false],
   ] },
-  { title: "سیستم", items: [["admins", "مدیران و دسترسی‌ها", ShieldCheck, true], ["settings", "تنظیمات پنل", Settings, true]] },
+  { title: "سیستم", items: [["admins", "مدیران و دسترسی‌ها", ShieldCheck, false], ["settings", "تنظیمات پنل", Settings, true]] },
 ] as const;
 
 function Login({ onLogin }: { onLogin: (user: BackendUser) => void }) {
@@ -204,8 +203,8 @@ function AdminWorkspace({ user, onLogout }: { user: BackendUser; onLogout: () =>
     finally { setSavingPreferences(false); }
   };
 
-  const extraSections = ["orders","inventory","customers","reviews","discounts","content","analytics","admins"] as const;
-  const supportedSection = section === "overview" || section === "products" || section === "categories" || section === "settings" || (extraSections as readonly string[]).includes(section);
+  const supportedSection = section === "overview" || section === "products" || section === "categories" || section === "settings";
+  const unavailableText = "برای این ماژول در نسخه فعلی بک‌اند PC FASTER مسیر API تعریف نشده است. برای جلوگیری از نمایش داده ساختگی یا عملیات غیرواقعی، این بخش تا زمان ارائه API واقعی غیرفعال است.";
 
   return <div dir="rtl" className={`admin-app ${sidebarOpen ? "" : "admin-compact-sidebar"}`}>
     <aside className={`admin-sidebar ${sidebarOpen ? "" : "is-collapsed"} ${mobileMenu ? "mobile-open" : ""}`}>
@@ -224,8 +223,7 @@ function AdminWorkspace({ user, onLogout }: { user: BackendUser; onLogout: () =>
         {section === "products" && (catalogAccess ? <ProductsSection products={products} categories={flatCategories.map(row => row.item)} total={productTotal} page={productPage} lastPage={productLastPage} loading={productsLoading} error={productError} query={query} onPage={setProductPage} onEdit={setProductEditor} onArchive={product => void archiveProduct(product)} onRefresh={() => void loadProducts(productQuery, productPage)}/> : <NoAccess/>) }
         {section === "categories" && (catalogAccess ? <CategoriesSection flat={flatCategories} loading={categoriesLoading} error={categoryError} query={categoryQuery} onQuery={setCategoryQuery} onEdit={setCategoryEditor} onDelete={category => void deleteCategory(category)} onRefresh={() => void loadCategories()}/> : <NoAccess/>) }
         {section === "settings" && (settingsAccess ? <SettingsSection preferences={preferences} globalPreferences={globalPreferences} scope={preferenceScope} loading={preferencesLoading} saving={savingPreferences} error={preferencesError} onScope={setPreferenceScope} onChange={updatePreference} onSave={() => void savePrefs()}/> : <NoAccess/>) }
-        {(extraSections as readonly string[]).includes(section) && <AdminDataModule section={section as typeof extraSections[number]} onNotice={showNotice}/>}
-        {!supportedSection && <UnavailableSection title={activeTitle} description="این بخش هنوز در نقشه پنل تعریف نشده است."/>}
+        {!supportedSection && <UnavailableSection title={activeTitle} description={unavailableText}/>}
 
         <footer className="admin-footer"><span>© PC FASTER · پنل مدیریت</span><span><ShieldCheck size={14}/> احراز هویت نشست‌محور · مجوز سمت سرور</span><button onClick={() => showNotice("info", "PC FASTER Admin · API v1")}>API v1</button></footer>
       </div>
@@ -332,7 +330,7 @@ function ProductEditor({ product, categories, onClose, onSave }: { product: Prod
     <label>شناسه برند (اختیاری)<input className={inputClass} type="number" min="1" value={form.brand_id} onChange={event => set("brand_id", event.target.value)}/><small>در بک‌اند API فهرست برندها وجود ندارد؛ شناسه باید از قبل در دیتابیس موجود باشد.</small></label>
     <label>قیمت (تومان)<input className={inputClass} required type="number" min="0" step="1" value={form.price_toman} onChange={event => set("price_toman", event.target.value)}/></label>
     <label>قیمت قبل از تخفیف<input className={inputClass} type="number" min="0" step="1" value={form.compare_at_price_toman} onChange={event => set("compare_at_price_toman", event.target.value)}/></label>
-    <label>وضعیت<select className={inputClass} value={form.status} onChange={event => set("status", event.target.value as ProductRecord["status"])}><option value="draft">پیش‌نویس</option><option value="active">فعال</option><option value="archived">بایگانی‌شده</option></select></label>
+    <label>وضعیت<select className={inputClass} value={form.status} onChange={event => set("status", event.target.value)}><option value="draft">پیش‌نویس</option><option value="active">فعال</option><option value="archived">بایگانی‌شده</option></select></label>
     <label className="admin-form-check"><input type="checkbox" checked={form.is_featured} onChange={event => set("is_featured", event.target.checked)}/> محصول ویژه</label>
     <label className="wide">توضیح کوتاه<textarea className={inputClass} maxLength={1000} rows={3} value={form.short_description} onChange={event => set("short_description", event.target.value)}/></label>
     <label className="wide">توضیحات کامل<textarea className={inputClass} rows={5} value={form.description} onChange={event => set("description", event.target.value)}/></label>
