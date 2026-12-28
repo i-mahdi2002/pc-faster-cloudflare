@@ -96,9 +96,20 @@ async function fetchStatic(request, env) {
   const headers = securityHeaders(upstream.headers);
   const expectedType = contentType(servedPath);
   if (expectedType !== "application/octet-stream") {
-    // A stale or missing asset content-type can make browsers display source
-    // instead of rendering HTML or executing JavaScript and CSS.
+    // Never trust a stale asset metadata type for executable web resources.
     headers.set("Content-Type", expectedType);
+  }
+
+  if (expectedType.startsWith("text/html")) {
+    // The storefront shell is a live application entry point. Prevent old
+    // text/plain/attachment responses from being replayed by browser or edge
+    // caches after an asset deployment.
+    headers.set("Content-Disposition", "inline");
+    headers.set("Cache-Control", "no-store, no-cache, max-age=0, must-revalidate");
+    headers.set("CDN-Cache-Control", "no-store");
+    headers.set("Cloudflare-CDN-Cache-Control", "no-store");
+    headers.set("Pragma", "no-cache");
+    headers.set("Expires", "0");
   }
 
   return new Response(upstream.body, {
