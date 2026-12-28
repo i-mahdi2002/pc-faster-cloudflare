@@ -62,6 +62,10 @@ const cases = [
   { name: "rejects product update without CSRF", path: "/api/v1/admin/products/1", method: "PUT", body: product },
   { name: "rejects product archival without CSRF", path: "/api/v1/admin/products/1", method: "DELETE" },
   { name: "rejects personal preference updates without CSRF", path: "/api/v1/admin/preferences/personal", method: "PUT", body: { preferences: { theme: "dark" } } },
+  { name: "rejects brand deletion without CSRF", path: "/api/v1/admin/brands/1", method: "DELETE" },
+  { name: "rejects coupon deactivation without CSRF", path: "/api/v1/admin/coupons/1", method: "DELETE" },
+  { name: "rejects banner deactivation without CSRF", path: "/api/v1/admin/banners/1", method: "DELETE" },
+  { name: "rejects content archival without CSRF", path: "/api/v1/admin/content/pages/1", method: "DELETE" },
 ];
 
 for (const item of cases) {
