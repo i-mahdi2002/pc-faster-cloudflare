@@ -47,7 +47,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [compare, setCompare] = useState<string[]>(() => readStorage("pcfaster-compare", [], isStringList));
   const [panel, setPanel] = useState<Panel>(null);
   const [toast, setToast] = useState("");
-  const toastTimer = useRef<ReturnType<typeof window.setTimeout> | null>(null);
+  const toastTimer = useRef<number | null>(null);
 
   useEffect(() => { writeStorage("pcfaster-cart", cart); }, [cart]);
   useEffect(() => { writeStorage("pcfaster-wishlist", wishlist); }, [wishlist]);
