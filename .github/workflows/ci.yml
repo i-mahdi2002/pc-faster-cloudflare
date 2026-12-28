@@ -258,6 +258,30 @@ jobs:
               responses,
               mainAssets,
             }));
+            // Force lazy images to load before asserting that the page's visual assets
+            // are actually decoded, not merely returning HTTP 200.
+            const imageDiagnostics = await page.evaluate(async () => {
+              const images = Array.from(document.images);
+              for (const image of images) image.loading = "eager";
+              await Promise.all(images.map(image => new Promise(resolve => {
+                if (image.complete) return resolve();
+                const finish = () => resolve();
+                image.addEventListener("load", finish, { once: true });
+                image.addEventListener("error", finish, { once: true });
+                window.setTimeout(finish, 10000);
+              })));
+              return images.map(image => ({
+                src: image.getAttribute("src") || "",
+                naturalWidth: image.naturalWidth,
+                complete: image.complete,
+                alt: image.alt,
+              }));
+            });
+            console.log("IMAGE_RENDER_DIAGNOSTICS", JSON.stringify(imageDiagnostics));
+            const brokenImages = imageDiagnostics.filter(image => !image.src || image.naturalWidth <= 0);
+            assert.ok(imageDiagnostics.length > 0, "Storefront rendered no image elements");
+            assert.deepEqual(brokenImages, [], "One or more storefront images did not decode");
+
             await page.screenshot({ path: "/tmp/pc-faster-preview.png", fullPage: true });
 
             assert.ok(diagnostics.bodyText.trim().length > 100, "React storefront rendered no meaningful page content");
