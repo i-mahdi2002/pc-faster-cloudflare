@@ -21,7 +21,6 @@ export function FilterableProductGrid({ products }: { products: Product[] }) {
   const [sort, setSort] = useState("default");
   const [specFilters, setSpecFilters] = useState<string[]>([]);
   const [expanded, setExpanded] = useState(["brand", "price"]);
-  const [filtersOpen, setFiltersOpen] = useState(false);
   const maxAvailablePrice = Math.max(1, ...products.map(finalPrice));
   const priceLimit = maxPrice ?? maxAvailablePrice;
   const priceFloor = Math.min(minPrice, priceLimit);
