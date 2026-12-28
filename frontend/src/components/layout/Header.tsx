@@ -9,9 +9,9 @@ import { faNum, finalPrice } from "@/lib/format";
 import { cn } from "@/utils/cn";
 import { useAuth } from "@/lib/auth";
 
-const settings = dataProvider.getSiteSettings();
 
 export function Logo({ className }: { className?: string }) {
+  const settings = dataProvider.getSiteSettings();
   return (
     <Link to="/" aria-label={settings.name} className={cn("block shrink-0", className)}>
       <Img src={settings.logo} alt={settings.name} className="h-10 w-auto object-contain md:h-11" eager />
@@ -92,6 +92,7 @@ function MegaPanel({ item, close }: { item: NavItem; close: () => void }) {
 }
 
 function MobileMenu({ items, close, loggedIn }: { items: NavItem[]; close: () => void; loggedIn?: boolean }) {
+  const settings = dataProvider.getSiteSettings();
   const [openId, setOpenId] = useState<string | null>("systems");
   return (
     <div className="fixed inset-0 z-[60] lg:hidden">
@@ -122,8 +123,8 @@ function MobileMenu({ items, close, loggedIn }: { items: NavItem[]; close: () =>
           <Link to="/wishlist" onClick={close} className="flex-1 rounded-lg bg-surface p-3 text-center">علاقه‌مندی‌ها</Link>
         </div>
         <div className="space-y-1 border-t border-line p-4 text-sm text-muted">
-          <p className="flex items-center gap-2"><Phone size={14} /> {settings.contact.phones[0]}</p>
-          <p className="flex items-center gap-2"><MapPin size={14} /> {settings.contact.hours}</p>
+          {settings.contact.phones[0] && <p className="flex items-center gap-2"><Phone size={14} /> {settings.contact.phones[0]}</p>}
+          {settings.contact.hours && <p className="flex items-center gap-2"><MapPin size={14} /> {settings.contact.hours}</p>}
         </div>
       </aside>
     </div>
@@ -142,8 +143,8 @@ function AccountMenu(){
 }
 
 function PromoBanner(){
-  // Content and visibility are stored as site settings so the future admin panel can edit or hide this banner.
-  const banner = settings.promoBanner;
+  // Campaign content is sourced from active banner records returned by the storefront API.
+  const banner = dataProvider.getBanners()[0];
   if (banner?.enabled === false) return null;
   if (!banner) return null;
   return <div className="border-b border-white/10 bg-[#15121c]"><div className="relative overflow-hidden bg-gradient-to-l from-[#2a173b] via-[#211d2d] to-[#162d36]">
@@ -154,6 +155,7 @@ function PromoBanner(){
 }
 
 export function Header() {
+  const settings = dataProvider.getSiteSettings();
   const nav = dataProvider.getNavigation();
   const { cartCount, wishlist, compare, setPanel } = useStore();
   const { user } = useAuth();
@@ -174,7 +176,7 @@ export function Header() {
       <div className="hidden border-b border-white/[0.07] bg-[#1a1721] text-xs text-white/55 lg:block">
         <Container className="flex h-8 items-center justify-between">
           {settings.announcement?.trim() && <p className="truncate"><span className="ml-2 rounded-md grad-accent px-2 py-0.5 text-[10px] font-bold text-white">اطلاعیه</span>{settings.announcement}</p>}<div className="flex items-center gap-1 text-white/70"><Truck size={13}/>{user?<Link to="/account?tab=addresses" className="hover:text-white">مدیریت نشانی ارسال</Link>:<span>ارسال تخصصی قطعات کامپیوتر</span>}</div>
-          <div className="flex items-center gap-5"><span className="flex items-center gap-1.5"><Phone size={13} />{settings.contact.phones[0]}</span><span>{settings.contact.hours}</span></div>
+          {(settings.contact.phones[0] || settings.contact.hours) && <div className="flex items-center gap-5">{settings.contact.phones[0] && <span className="flex items-center gap-1.5"><Phone size={13} />{settings.contact.phones[0]}</span>}{settings.contact.hours && <span>{settings.contact.hours}</span>}</div>}
         </Container>
       </div>
 
