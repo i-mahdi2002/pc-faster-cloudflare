@@ -1,43 +1,44 @@
 # PC FASTER Cloudflare Architecture
 
-## Independent resources
+## Current Preview request flow
 
-- `frontend/`: Original React 19 + TypeScript + Vite + Tailwind storefront source; UI source is preserved.
-- `worker/src/index.js`: D1-backed store API Worker.
-- `worker/src/storefront.js`: one-origin storefront/API gateway source.
-- `pc-faster-store-db`: Production D1.
-- `pc-faster-store-preview-db`: Preview D1.
-- `pc-faster-store-api`: Production API Worker.
-- `pc-faster-store-preview-api`: Preview API Worker.
-- `pc-faster-storefront`: Production gateway Worker.
-- `pc-faster-storefront-preview`: Preview gateway Worker.
+Browser → `pc-faster-storefront-preview` Worker.
 
-No Worker, D1 database, storage namespace, binding or secret is shared with PC Faster AI Agent.
+- Static frontend files are served through the Worker's Workers Static Assets binding.
+- `/api/*` and `/sanctum/*` are forwarded through the API service binding to `pc-faster-store-preview-api`.
+- The API Worker reads/writes only the Preview D1 database `pc-faster-store-preview-db`.
+- `/sanctum/csrf-cookie` is retained as a compatibility route for the frontend client. The application session and permission checks are implemented by the Worker; this is not a Laravel runtime.
 
-## Request flow
+## Current resources
 
-### Preview
-Browser → `pc-faster-storefront-preview`
-- `/api/*` and `/sanctum/*` → Service Binding `API` → `pc-faster-store-preview-api` → `pc-faster-store-preview-db`.
-- Other GET/HEAD requests → single-file frontend build from the Cloudflare-edition GitHub branch, cached at Cloudflare edge.
-- `/healthz` makes an internal Service Binding request to `/api/v1/categories` and returns the API HTTP status.
+- Frontend source: `i-mahdi2002/pc-faster-cloudflare`, branch `cloudflare-development`.
+- Original design/source reference: `i-mahdi2002/pc-faster`, branch `main`.
+- Storefront Worker: `pc-faster-storefront-preview`.
+- API Worker: `pc-faster-store-preview-api`.
+- Preview D1: `pc-faster-store-preview-db`.
 
-### Production
-The same route structure is used by `pc-faster-storefront`, bound to `pc-faster-store-api` and `pc-faster-store-db`.
+Production resources are separate. Do not bind Preview to Production D1 or publish Preview test content to Production.
 
-## Frontend/data boundary
+## Data flow
 
-The original `frontend/src/**` tree is unchanged. The Vite build sets its API base to same-origin `/api/v1`; the Worker gateway makes API and CSRF paths available on the same host. The original UI data provider still supplies its local catalogue/editorial data. D1 hydration was not injected because that would alter the frontend source/data layer and the user's preservation constraint.
+- `/api/v1/categories` returns active category records.
+- `/api/v1/products` returns active, non-demo products with pagination, images, attributes/specifications, variants, warranty records and stock aggregates.
+- `/api/v1/storefront` returns public store settings, active banners, published pages, active navigation records and shipping methods.
+- Admin endpoints are protected by Worker sessions, CSRF validation and permission checks.
+- Order totals and stock reservations are recalculated by the API Worker; browser totals are explanatory only.
 
-## Security boundaries
+## Deployment and verification boundary
 
-- Admin and customer routes are authorized in the API Worker, not by hiding UI controls.
-- Passwords are verified against PBKDF2 hashes; plaintext passwords are not stored.
-- CSRF token and session cookies protect state-changing requests.
-- Production and Preview API Workers bind only to their respective D1 databases.
-- Demo products are flagged and blocked from checkout.
-- Payment is not considered successful without a verified payment provider callback.
+GitHub Actions currently runs tests, typecheck, Vite build, creates the exact asset manifest, commits the built `frontend/dist` files and tests the currently deployed Preview URL. It does **not** publish a new Worker version or upload/activate the newly generated Static Assets bundle.
 
-## Current hosting trade-off
+Consequently, a passing GitHub Actions run can validate the source build and the previously deployed Preview, but it does not mean the tested source is live. Before reporting a deployed fix, compare the active Worker version annotation/source commit against the branch commit and verify the site after deployment.
 
-The storefront gateway currently fetches the CI-built single-file HTML from the public GitHub raw-content endpoint and caches it at Cloudflare edge. This keeps the original frontend code untouched and provides one Worker URL, but it is a temporary source origin. Move to native Workers Static Assets when a reliable upload pipeline is available. R2 is currently disabled on the account; no paid subscription was enabled.
+As of the migration audit, Preview Worker v32 was active with source annotation commit `898758756379dd04a6639b2598e3d59cc7117e4d`. The current development changes are newer and have not yet been deployed. Do not represent the live Preview as containing those changes until a new version is activated.
+
+## Data safety
+
+- Demo products remain hidden from the public catalog and checkout.
+- Do not convert a demo product into a verified product without confirming its name, SKU, price, technical specifications, images, stock and sales authorization.
+- Do not invent store contact details, banking information, shipping prices, customer reviews or project-gallery entries.
+- The checkout remains blocked until valid store/payment/shipping settings and verified products are configured.
+- Never deploy to Production as part of Preview debugging.
