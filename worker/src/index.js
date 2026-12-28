@@ -1059,6 +1059,34 @@ async function adminExtraRoutes(request, env, path, url) {
     }
   }
 
+  if(path==="/admin/store-settings"){
+    gate=await gateFor("settings.manage_global");if(gate.error)return gate.error;
+    if(method==="GET"){
+      const rows=await env.DB.prepare("SELECT key,value_json FROM store_settings WHERE key IN ('store_profile','bank_transfer')").all();
+      const settings={};for(const row of rows.results||[])settings[row.key]=parseJson(row.value_json,{});
+      return json({settings});
+    }
+    if(method==="PUT"){
+      if(!await csrf(request,env))return json({message:"درخواست از نظر CSRF معتبر نیست."},419);
+      const d=await bodyJson(request),settings=d.settings||{};
+      const profile=settings.store_profile||{},bank=settings.bank_transfer||{};
+      const storeProfile={store_name:String(profile.store_name||"PC FASTER").trim().slice(0,100),support_phone:String(profile.support_phone||"").trim().slice(0,40),support_email:String(profile.support_email||"").trim().toLowerCase().slice(0,160),address:String(profile.address||"").trim().slice(0,500)};
+      const card=String(bank.card_number||"").replace(/[\s-]/g,""),iban=String(bank.iban||"").replace(/[\s-]/g,"").toUpperCase();
+      const bankTransfer={bank_name:String(bank.bank_name||"").trim().slice(0,100),account_holder:String(bank.account_holder||"").trim().slice(0,120),card_number:card,iban};
+      if(storeProfile.support_email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(storeProfile.support_email))return json({message:"ایمیل پشتیبانی معتبر نیست."},422);
+      if(card&&(!/^\d{16}$/.test(card)))return json({message:"شماره کارت باید ۱۶ رقم باشد."},422);
+      if(iban&&(!/^IR\d{24}$/.test(iban)))return json({message:"شماره شبا باید با IR و ۲۴ رقم وارد شود."},422);
+      if((card||iban||bankTransfer.bank_name)&&!bankTransfer.account_holder)return json({message:"برای اطلاعات واریز، نام صاحب حساب الزامی است."},422);
+      const before=await env.DB.prepare("SELECT key,value_json FROM store_settings WHERE key IN ('store_profile','bank_transfer')").all();
+      await env.DB.batch([
+        env.DB.prepare("INSERT INTO store_settings(key,value_json,is_public) VALUES('store_profile',?,1) ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json,is_public=1").bind(JSON.stringify(storeProfile)),
+        env.DB.prepare("INSERT INTO store_settings(key,value_json,is_public) VALUES('bank_transfer',?,1) ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json,is_public=1").bind(JSON.stringify(bankTransfer))
+      ]);
+      await audit(env,gate.user.id,"store_settings.updated","store_setting",null,request,before,settings);
+      return json({success:true,settings:{store_profile:storeProfile,bank_transfer:bankTransfer}});
+    }
+    return json({message:"روش HTTP پشتیبانی نمی‌شود."},405);
+  }
   if(path==="/admin/homepage-sections"){
     gate=await gateFor("settings.manage_global");if(gate.error)return gate.error;
     if(method==="GET"){

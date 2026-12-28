@@ -16,6 +16,9 @@ import type { Category, ProductQuery, Product, HomepageSection } from "./types";
 let liveCategories: Category[] = [];
 let liveProducts: Product[] = [];
 let liveHomepageSections: HomepageSection[] = [];
+let liveStorefrontSettings: Record<string, any> = {};
+let liveShippingMethods: Array<any> = [];
+export function setRemoteStorefront(settings: Record<string, any>, shippingMethods: Array<any>) { liveStorefrontSettings = settings; liveShippingMethods = shippingMethods; }
 export function setRemoteHomepageSections(sections: HomepageSection[]) { liveHomepageSections = sections; }
 export function setRemoteCatalog(nextProducts: Product[], nextCategories: Category[]) {
   liveProducts = nextProducts;
@@ -25,7 +28,9 @@ export function setRemoteCatalog(nextProducts: Product[], nextCategories: Catego
 export * from "./types";
 
 export const dataProvider = {
-  getSiteSettings: () => siteSettings,
+  getSiteSettings: () => ({ ...siteSettings, ...(liveStorefrontSettings.store_profile || {}) }),
+  getStorefrontSettings: () => liveStorefrontSettings,
+  getShippingMethods: () => liveShippingMethods,
   getNavigation: () => navigation,
   getMobileQuickNav: () => mobileQuickNav,
   getFooter: () => footer,

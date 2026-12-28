@@ -4,7 +4,7 @@ import {
   CircleHelp, Cpu, FolderTree, Gauge, LayoutDashboard, LifeBuoy, LoaderCircle, LogOut,
   Menu, Moon, Package, PanelRightClose, PanelRightOpen, Pencil, Plus,
   RefreshCw, Search, Settings, ShieldCheck, SlidersHorizontal, Sun, Tag, X, Zap,
-  ShoppingCart, Users, MessageSquare, FileBarChart, Monitor, LockKeyhole, Database,
+  ShoppingCart, Users, MessageSquare, FileBarChart, Monitor, LockKeyhole, Database, Store, Truck,
 } from "lucide-react";
 import {
   adminApi, ApiError, type BackendUser, type CategoryRecord, type Paginated, type ProductRecord,
@@ -12,7 +12,7 @@ import {
 import "./admin.css";
 import { AdminExtraSection } from "./AdminExtraSection";
 
-type Section = "overview" | "products" | "categories" | "settings" | "orders" | "inventory" | "customers" | "reviews" | "discounts" | "content" | "homepage" | "analytics" | "admins";
+type Section = "overview" | "products" | "categories" | "settings" | "orders" | "inventory" | "customers" | "reviews" | "discounts" | "content" | "homepage" | "store" | "shipping" | "analytics" | "admins";
 type Notice = { kind: "success" | "error" | "info"; text: string };
 type Preferences = { theme: "light" | "dark" | "system"; font_scale: "normal" | "large" | "largest"; density: "comfortable" | "compact"; accent: string; sidebar: "expanded" | "collapsed"; widgets: string[] };
 
@@ -32,11 +32,11 @@ const NAV_GROUPS = [
   { title: "مدیریت فروشگاه", items: [
     ["overview", "نمای کلی", LayoutDashboard, true], ["orders", "سفارش‌ها", ShoppingCart, true],
     ["products", "محصولات", Package, true], ["categories", "دسته‌بندی‌ها", FolderTree, true],
-    ["inventory", "انبار و موجودی", Boxes, true], ["customers", "مشتریان", Users, true],
+    ["inventory", "انبار و موجودی", Boxes, true], ["customers", "مشتریان", Users, true], ["shipping", "روش‌های ارسال", Truck, true],
   ] },
   { title: "رشد و ارتباط", items: [
     ["reviews", "دیدگاه‌ها و پرسش‌ها", MessageSquare, true], ["discounts", "تخفیف‌ها و کدها", Tag, true],
-    ["content", "محتوا و بنرها", Monitor, true], ["homepage", "مدیریت صفحه اصلی", Home, true], ["analytics", "گزارش‌ها و تحلیل", FileBarChart, true],
+    ["content", "محتوا و بنرها", Monitor, true], ["homepage", "مدیریت صفحه اصلی", Home, true], ["store", "اطلاعات فروشگاه و پرداخت", Store, true], ["analytics", "گزارش‌ها و تحلیل", FileBarChart, true],
   ] },
   { title: "سیستم", items: [["admins", "مدیران و دسترسی‌ها", ShieldCheck, true], ["settings", "تنظیمات پنل", Settings, true]] },
 ] as const;
@@ -223,7 +223,7 @@ function AdminWorkspace({ user, onLogout }: { user: BackendUser; onLogout: () =>
         {section === "products" && (catalogAccess ? <ProductsSection products={products} categories={flatCategories.map(row => row.item)} total={productTotal} page={productPage} lastPage={productLastPage} loading={productsLoading} error={productError} query={query} onPage={setProductPage} onEdit={setProductEditor} onArchive={product => void archiveProduct(product)} onRefresh={() => void loadProducts(productQuery, productPage)}/> : <NoAccess/>) }
         {section === "categories" && (catalogAccess ? <CategoriesSection flat={flatCategories} loading={categoriesLoading} error={categoryError} query={categoryQuery} onQuery={setCategoryQuery} onEdit={setCategoryEditor} onDelete={category => void deleteCategory(category)} onRefresh={() => void loadCategories()}/> : <NoAccess/>) }
         {section === "settings" && (settingsAccess ? <SettingsSection preferences={preferences} globalPreferences={globalPreferences} scope={preferenceScope} loading={preferencesLoading} saving={savingPreferences} error={preferencesError} onScope={setPreferenceScope} onChange={updatePreference} onSave={() => void savePrefs()}/> : <NoAccess/>) }
-        {!supportedSection && <AdminExtraSection section={section as "orders" | "inventory" | "customers" | "reviews" | "discounts" | "content" | "homepage" | "analytics" | "admins"}/> }
+        {!supportedSection && <AdminExtraSection section={section as "orders" | "inventory" | "customers" | "reviews" | "discounts" | "content" | "homepage" | "store" | "shipping" | "analytics" | "admins"}/> }
 
         <footer className="admin-footer"><span>© PC FASTER · پنل مدیریت</span><span><ShieldCheck size={14}/> احراز هویت نشست‌محور · مجوز سمت سرور</span><button onClick={() => showNotice("info", "PC FASTER Admin · API v1")}>API v1</button></footer>
       </div>
