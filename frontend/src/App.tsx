@@ -15,6 +15,7 @@ import { EditorialPage } from "@/pages/EditorialPage";
 import { ContentPage } from "@/pages/ContentPages";
 import { AccountPage } from "@/pages/AccountPage";
 import { AdminPage } from "@/admin/AdminPage";
+import { BootstrapPage } from "@/pages/BootstrapPage";
 
 /** Set the document title; color mode is managed by ThemeProvider. */
 function useTheme() {
@@ -25,6 +26,7 @@ function useTheme() {
 
 function Routes() {
   const { path } = useRoute();
+  if (path === "/admin/setup") return <BootstrapPage />;
   if (path === "/admin" || path.startsWith("/admin/")) return <AdminPage />;
   if (path === "/") return <HomePage />;
   if (path.startsWith("/product/")) return <ProductPage />;

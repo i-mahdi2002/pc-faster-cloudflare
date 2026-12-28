@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Activity, Check, X, RefreshCw, LoaderCircle, Eye, Package, Users, ShoppingCart, Tag, FileText, Boxes } from "lucide-react";
+import { Activity, Check, X, RefreshCw, LoaderCircle, Eye, ShieldCheck, Package, Users, ShoppingCart, Tag, FileText, Boxes } from "lucide-react";
 import { apiRequest } from "@/lib/api/client";
 
 type Section="orders"|"inventory"|"customers"|"reviews"|"discounts"|"content"|"analytics"|"admins";

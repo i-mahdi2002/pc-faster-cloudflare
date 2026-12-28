@@ -118,7 +118,7 @@ function MobileMenu({ items, close, loggedIn }: { items: NavItem[]; close: () =>
           })}
         </nav>
         <div className="flex gap-3 border-t border-line px-4 py-3 text-sm font-bold">
-          <Link to={loggedIn?"/account":"/login"} onClick={close} className="flex-1 rounded-lg bg-surface p-3 text-center">{loggedIn?"حساب کاربری":"ورود / ثبت‌نام"}</Link>
+          <Link to={"/account"} onClick={close} className="flex-1 rounded-lg bg-surface p-3 text-center">{loggedIn?"حساب کاربری":"ورود / ثبت‌نام"}</Link>
           <Link to="/wishlist" onClick={close} className="flex-1 rounded-lg bg-surface p-3 text-center">علاقه‌مندی‌ها</Link>
         </div>
         <div className="space-y-1 border-t border-line p-4 text-sm text-muted">
@@ -137,7 +137,7 @@ function NoticeMenu(){
 }
 function AccountMenu(){
  const {user}=useAuth();
- if(!user)return <Link to="/login" className="flex h-11 items-center gap-2 rounded-xl border border-white/10 bg-[#302b39] px-4 text-sm font-bold text-white transition hover:border-accent"><User size={18}/>ورود مشتری</Link>;
+ if(!user)return <Link to="/account" className="flex h-11 items-center gap-2 rounded-xl border border-white/10 bg-[#302b39] px-4 text-sm font-bold text-white transition hover:border-accent"><User size={18}/>ورود مشتری</Link>;
  return <Link to="/account" className="flex h-11 items-center gap-2 rounded-xl border border-white/10 bg-[#302b39] px-4 text-sm font-bold text-white transition hover:border-accent"><User size={18}/>پنل کاربری</Link>;
 }
 
