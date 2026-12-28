@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { CheckCircle2, KeyRound, LoaderCircle, LockKeyhole, ShieldCheck } from "lucide-react";
-import { apiRequest } from "@/lib/api/client";
+import { accountApi } from "@/lib/api/client";
 
 export function PasswordChangeForm({ variant = "storefront" }: { variant?: "storefront" | "admin" }) {
   const [currentPassword, setCurrentPassword] = useState("");
@@ -19,10 +19,7 @@ export function PasswordChangeForm({ variant = "storefront" }: { variant?: "stor
     if (newPassword !== confirmation) { setError("تکرار رمز جدید با مقدار واردشده یکسان نیست."); return; }
     setBusy(true);
     try {
-      const result = await apiRequest<{ message: string }>("/account/password", {
-        method: "POST",
-        body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
-      });
+      const result = await accountApi.changePassword(currentPassword, newPassword);
       setCurrentPassword("");
       setNewPassword("");
       setConfirmation("");
