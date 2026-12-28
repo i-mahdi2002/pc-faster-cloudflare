@@ -1,0 +1,16 @@
+name = "pc-faster-store-preview-api"
+main = "workers/store-api/index.js"
+compatibility_date = "2026-12-28"
+workers_dev = true
+preview_urls = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "pc-faster-store-preview-db"
+database_id = "9fa5bc67-00d4-4662-8c8f-effe3010cd7d"
+migrations_dir = "migrations"
+
+# Set the preview-only secret separately:
+# npx wrangler secret put BOOTSTRAP_TOKEN --config cloudflare/wrangler.preview.toml
+#
+# Do not point this file at the production database or production Worker.
