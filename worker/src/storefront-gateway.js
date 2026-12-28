@@ -109,7 +109,15 @@ async function fetchStatic(request, ctx) {
   const cacheKey = new Request(cacheUrl.toString(), { method: "GET" });
   const cache = caches.default;
   const cached = await cache.match(cacheKey);
-  if (cached) return cached;
+  if (cached) {
+    // Re-apply our response policy on cache hits as well. This also repairs
+    // older cached HTML that may still contain the upstream GitHub "sandbox" CSP.
+    return new Response(cached.body, {
+      status: cached.status,
+      statusText: cached.statusText,
+      headers: securityHeaders(cached.headers),
+    });
+  }
 
   async function getFromOrigin(path) {
     const target = FRONTEND_BASE + path.split("/").map((part, i) => i ? encodeURIComponent(part) : "").join("/");
