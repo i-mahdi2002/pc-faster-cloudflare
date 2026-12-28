@@ -1,53 +1,50 @@
 # PC FASTER administrator panel
 
-The admin panel is served at `/admin` by the Cloudflare storefront Worker. The legacy hash route `/#/admin` remains supported. The admin app does not render the public storefront header or footer.
+## Routes and identity
 
-## UI fidelity
+- Preview panel: `/admin`.
+- First-owner setup: `/admin/setup`, protected by Cloudflare Access and restricted to the configured owner identity.
+- Administrator sessions are issued by the API Worker using the `pcf_session` HttpOnly cookie.
+- State-changing requests require the matching CSRF cookie/header and the relevant D1 permission.
+- The `/sanctum/csrf-cookie` path is kept only for compatibility with the frontend API client. The admin runtime is a Cloudflare Worker, not Laravel/Sanctum.
 
-The migration uses the original panel from `i-mahdi2002/pc-faster` as its source of truth. The two primary UI files were verified against the `main` branch of that repository:
+The first-owner bootstrap must be completed through the protected setup route. Do not put passwords, Access assertions, bootstrap tokens or other secrets in Git or chat. Owner creation has not been confirmed by this audit.
 
-- `frontend/src/admin/AdminPage.tsx` — original source SHA: `047bc11d1c03d6edb6584dfad450405f0e503bba`; Cloudflare version after Worker terminology and TypeScript corrections: `95d1ebc2ef94fdf6f80a0ddaa2549ea9afabd3da`.
-- `frontend/src/admin/admin.css` — source and Cloudflare SHA remain identical: `57904f2d2b0915bdaa643c2daf7ebc2ccca465d6`.
+## Admin UI actually available
 
-The layout, styles, RTL structure, responsive behavior, menu, cards, tables, editors and modal patterns are kept from the source. Only misleading Laravel/Sanctum wording was adjusted to describe the Cloudflare Worker session and API accurately; no visual redesign was made.
+The current React admin application has working screens for:
 
-The source repository was checked for an alternate Blade dashboard as well: `backend/resources/views` contains only Laravel's default welcome view, and `backend-source/resources/views` is absent. The React files above are therefore the actual admin UI source in the legacy project; there is no separate Blade admin screen to copy.
-
-## Authentication and authorization
-
-- Administrator sessions are issued by the API Worker and stored in the `pcf_session` HttpOnly cookie.
-- Customers and administrators can change their own password through `POST /api/v1/account/password`; the endpoint validates the current password, stores a PBKDF2 hash, checks CSRF, and revokes other active sessions while retaining the current session.
-- The storefront account profile and the administrator panel's **امنیت حساب** screen use this same authenticated endpoint. Password reset without the current password requires a separate verified-email recovery flow and is not exposed as an unauthenticated shortcut.
-- `/sanctum/csrf-cookie` is retained as a compatibility URL for the existing frontend API client. It issues the `XSRF-TOKEN` cookie; unsafe requests must also send `X-XSRF-TOKEN`.
-- Permissions are checked in the Worker against the D1 role/permission tables. Hiding a menu item is not an authorization boundary.
-- The current system roles are `super-admin`, `catalog-manager`, `order-manager`, `inventory-manager`, and `content-manager`.
-
-## UI modules currently connected
-
-- Overview: live catalog/product/category information.
-- Products: server-side list, search, pagination, create, update and archive.
-- Categories: server-side category tree, create, update and delete.
+- Overview.
+- Products: server list/search/pagination, create, update and archive.
+- Categories: category tree, create, update and protected delete.
 - Panel preferences: personal preferences and permission-gated global preferences.
 
-These are the modules the original AdminPage exposes as working screens. The other menu entries remain visibly locked placeholders, matching the source panel rather than pretending that their controls are already implemented.
+The navigation also lists orders, inventory, customers, reviews, discounts, content, analytics and administrators, but those entries are not yet complete UI modules in the current frontend. They must not be described as fully manageable screens.
 
-## Additional Worker API modules
+## Product editor limitations
 
-The Cloudflare API Worker also contains permission-protected endpoints for orders, inventory, customers, reviews, coupons, banners/content pages, administrators/roles, summary reports, brands and store settings. Those server endpoints do not mean the corresponding full admin screens are already available in the original UI. They can be surfaced in a later UI implementation without changing the existing panel design.
+The current product editor covers basic catalog fields and the explicit demo/verified status. It does not yet provide complete UI flows for:
 
-## Security and regression tests
+- Multiple image upload and image ordering.
+- Technical attributes/specifications.
+- Product variants and variant-specific inventory.
+- Warranties and default warranty selection.
+- Inventory quantity/reservation management.
+- Brand selection (the current editor still requires a brand identifier rather than a full selector).
 
-All admin write operations require an authenticated session, the matching CSRF cookie/header pair and the relevant permission. This includes product and category create/update/archive/delete, panel preference writes, brand writes/deletion, order status changes, inventory changes, customer updates, review moderation, coupon writes/deactivation, banner/content writes/archive, administrator role assignments and global store settings.
+The Worker has additional permission-protected API modules for brands, inventory, orders, customers, reviews, coupons, banners/content pages, administrators/roles, reports, store settings, homepage sections and shipping methods. Backend endpoint existence does not imply the corresponding UI and workflows are complete.
 
-Regression tests are in `worker/tests/admin-csrf.test.mjs` and run in GitHub Actions using Node's built-in test runner. They verify that category/product create-update-delete and personal preference writes are rejected with HTTP 419 when CSRF is absent, without writing to D1.
+## Data publishing rules
 
-## Initial administrator
+- A product write must explicitly send `is_demo: true|false`.
+- Demo products are not returned by the public catalog API and cannot be purchased.
+- A verified product should only be published after its commercial and technical data are checked.
+- The API recalculates order totals and verifies stock during checkout; frontend totals are not authoritative.
 
-No admin user should be assumed to exist. The first Super Administrator is provisioned only through the one-time bootstrap protected by the Worker secret. Do not put that secret in the repository, frontend bundle, README or chat output. Do not use a fixed default password or the AI Agent identity by assumption.
+## Current Preview setup state
 
-## Remaining scope and acceptance
+The migration audit found no verified public products, no saved store profile/payment settings, inactive banners, unpublished CMS pages, and no active D1 navigation rows. The single active shipping method is a coordination-only option. These records must be configured by an authorized owner before the Preview can represent a complete working storefront.
 
-- Product image upload, variant/warranty editing, brand editor, granular content editing and advanced reports need dedicated UI flows.
-- Some extra admin APIs already exist but their full UI screens have not yet been surfaced.
-- R2 media upload cannot be enabled until R2 is activated.
-- Full authenticated browser acceptance requires a provisioned Super Administrator account. Until then, automated regression tests and production build checks do not prove the complete sign-in and editor flows end to end.
+## Tests
+
+GitHub Actions runs all Worker test files via Node's test runner, public Preview HTTP smoke tests, TypeScript checking, production build, asset/SPA validation and a browser test. The browser test is against the currently deployed Preview, not the un-deployed build generated in the same CI job. Authentication and actual admin write workflows still require an authorized browser acceptance test after owner bootstrap.
