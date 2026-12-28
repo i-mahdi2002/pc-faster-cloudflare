@@ -3,11 +3,13 @@ name: PC FASTER Cloudflare CI
 on:
   push:
     branches: [cloudflare-development]
+    paths-ignore:
+      - "frontend/dist/**"
   pull_request:
     branches: [main, cloudflare-development]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   frontend:
@@ -31,6 +33,19 @@ jobs:
           VITE_API_BASE_URL: https://pc-faster-store-preview-api.mmqb2002-04f.workers.dev/api/v1
           VITE_SANCTUM_CSRF_URL: https://pc-faster-store-preview-api.mmqb2002-04f.workers.dev/sanctum/csrf-cookie
         run: npm run build
+
+      - name: Commit Preview build for Cloudflare Worker origin
+        shell: bash
+        run: |
+          git -C .. config user.name "github-actions[bot]"
+          git -C .. config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C .. add -f frontend/dist/index.html
+          if git -C .. diff --cached --quiet; then
+            echo "Preview HTML is unchanged."
+          else
+            git -C .. commit -m "build: update Cloudflare Preview storefront artifact"
+            git -C .. push origin HEAD:cloudflare-development
+          fi
 
       - name: Upload Preview build artifact
         uses: actions/upload-artifact@v4
