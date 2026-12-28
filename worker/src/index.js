@@ -1138,7 +1138,7 @@ async function handle(request, env) {
         env.DB.prepare("SELECT key,value_json FROM store_settings WHERE is_public=1 ORDER BY key").all(),
         env.DB.prepare("SELECT id,slot,title,description,image_path,href,action_label,sort_order FROM banners WHERE is_active=1 AND (starts_at IS NULL OR starts_at<=?) AND (ends_at IS NULL OR ends_at>=?) ORDER BY sort_order,id").bind(new Date().toISOString(),new Date().toISOString()).all(),
         env.DB.prepare("SELECT id,title,slug,body,meta_title,meta_description,published_at FROM content_pages WHERE status='published' ORDER BY updated_at DESC").all(),
-        env.DB.prepare("SELECT id,parent_id,label,href,position,is_active FROM navigation_items WHERE is_active=1 ORDER BY position,id").all(),
+        env.DB.prepare("SELECT id,parent_id,label,href,sort_order AS position,is_active FROM navigation_items WHERE is_active=1 ORDER BY sort_order,id").all(),
         env.DB.prepare("SELECT code,name,price_toman FROM shipping_methods WHERE is_active=1 ORDER BY sort_order,id").all()
       ]);
       return json({settings:(settings.results||[]).map(x=>({key:x.key,value:parseJson(x.value_json,null)})),banners:banners.results||[],pages:pages.results||[],navigation:navigation.results||[],shipping_methods:shipping.results||[]});
