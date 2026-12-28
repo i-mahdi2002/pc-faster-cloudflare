@@ -406,12 +406,15 @@ async function adminProducts(request, env, id, method, url) {
   }
   if(method==="POST" || method==="PUT"){
     const d=await bodyJson(request);
+    if (typeof d.is_demo !== "boolean") {
+      return json({message:"وضعیت محتوای آزمایشی باید صریحاً مشخص شود."},422);
+    }
     const name=String(d.name||"").trim(), slug=String(d.slug||"").trim(), sku=String(d.sku||"").trim();
     const categoryId=Number(d.category_id), price=Number(d.price_toman);
     if(!name||!slug||!sku||!Number.isSafeInteger(categoryId)||categoryId<1||!Number.isSafeInteger(price)||price<0) return json({message:"نام، slug، SKU، دسته و قیمت معتبر الزامی است."},422);
     const category=await env.DB.prepare("SELECT id FROM categories WHERE id=?").bind(categoryId).first();
     if(!category) return json({message:"دسته‌بندی انتخاب‌شده وجود ندارد."},422);
-    const fields=[categoryId,d.brand_id?Number(d.brand_id):null,name,slug,sku,d.model||null,d.short_description||null,d.description||null,price,d.compare_at_price_toman==null||d.compare_at_price_toman===""?null:Number(d.compare_at_price_toman),["draft","active","archived"].includes(d.status)?d.status:"draft",d.is_featured?1:0,d.is_demo===false?0:1];
+    const fields=[categoryId,d.brand_id?Number(d.brand_id):null,name,slug,sku,d.model||null,d.short_description||null,d.description||null,price,d.compare_at_price_toman==null||d.compare_at_price_toman===""?null:Number(d.compare_at_price_toman),["draft","active","archived"].includes(d.status)?d.status:"draft",d.is_featured?1:0,d.is_demo?1:0];
     if(method==="POST"){
       const result=await env.DB.prepare("INSERT INTO products(category_id,brand_id,name,slug,sku,model,short_description,description,price_toman,compare_at_price_toman,status,is_featured,is_demo) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(...fields).run();
       await env.DB.prepare("INSERT OR IGNORE INTO inventories(warehouse_id,product_id,quantity,reserved_quantity,low_stock_threshold) SELECT id,?,0,0,2 FROM warehouses ORDER BY id LIMIT 1").bind(result.meta.last_row_id).run();
