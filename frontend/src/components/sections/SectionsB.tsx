@@ -23,8 +23,8 @@ export function ProductCarouselSection({ section, products }: { section: Homepag
 
 /* ---------- F. Custom PC / special editions ---------- */
 export function CustomBuilds({ section, products }: { section: HomepageSection; products: Product[] }) {
-  if (products.length === 0) return null;
   const { addToCart, toggleWishlist, toggleCompare, wishlist, compare } = useStore();
+  if (products.length === 0) return null;
   return (
     <SectionShell section={section} className="bg-[radial-gradient(ellipse_at_top,rgba(120,59,255,.18),transparent_60%)]">
       <div className="grid gap-3 md:gap-4 lg:auto-rows-[minmax(250px,1fr)] lg:grid-cols-4">
