@@ -89,15 +89,23 @@ async function csrf(request, env) {
   const cookieToken = cookieValue(request, CSRF_COOKIE);
   const headerToken = request.headers.get("X-XSRF-TOKEN");
   if (!cookieToken || !headerToken || cookieToken.length < 32 || headerToken !== cookieToken) return false;
-  const sessionToken = cookieValue(request, SESSION_COOKIE) || cookieValue(request, "pcf_customer_session");
-  if (!sessionToken) return true;
-  const tokenHash = await sha256(sessionToken);
-  const row = await env.DB.prepare(
-    "SELECT csrf_token_hash FROM user_sessions WHERE token_hash = ? AND revoked_at IS NULL AND expires_at > ?"
-  ).bind(tokenHash, new Date().toISOString()).first();
-  return !!row && row.csrf_token_hash === await sha256(cookieToken);
-}
 
+  // A browser may hold both customer and administrator sessions at once.
+  // Validate the CSRF cookie against either active session, rather than preferring one cookie.
+  const sessionTokens = [
+    cookieValue(request, SESSION_COOKIE),
+    cookieValue(request, "pcf_customer_session")
+  ].filter(Boolean);
+  if (!sessionTokens.length) return true;
+
+  const hashes = await Promise.all(sessionTokens.map(token => sha256(token)));
+  const placeholders = hashes.map(() => "?").join(",");
+  const rows = await env.DB.prepare(
+    "SELECT csrf_token_hash FROM user_sessions WHERE token_hash IN (" + placeholders + ") AND revoked_at IS NULL AND expires_at > ?"
+  ).bind(...hashes, new Date().toISOString()).all();
+  const expected = await sha256(cookieToken);
+  return (rows.results || []).some(row => row.csrf_token_hash === expected);
+}
 async function currentUser(request, env, cookieName = SESSION_COOKIE) {
   const token = cookieValue(request, cookieName);
   if (!token) return null;
