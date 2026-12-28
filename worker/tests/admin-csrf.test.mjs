@@ -153,7 +153,7 @@ test("changes a password for an authenticated administrator and revokes other se
   const passwordWrite = DB.writes.find(write => write.sql.startsWith("UPDATE users SET password_hash=?"));
   assert.match(passwordWrite.values[0], /^pbkdf2\$210000\$/);
   assert.notEqual(passwordWrite.values[0], newPassword);
-  assert.ok(DB.writes.some(write => write.sql.includes("account.password_changed")));
+  assert.ok(DB.writes.some(write => write.sql.startsWith("INSERT INTO audit_logs") && write.values[1] === "account.password_changed"));
 });
 
 test("rejects account password changes when the current password is incorrect", async () => {
