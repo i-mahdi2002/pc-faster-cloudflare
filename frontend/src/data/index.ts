@@ -4,7 +4,6 @@
  * Public UI reads only the server-hydrated data; there is no local demo-catalog fallback.
  */
 import { siteSettings } from "./site-settings";
-import { homepageSections } from "./homepage-sections";
 import { navigation, mobileQuickNav } from "./navigation";
 import { categoryGroups } from "./categories";
 import { footer } from "./footer";
@@ -42,7 +41,7 @@ export const dataProvider = {
   getCategories: () => liveCategories,
   getCategory: (id: string): Category | undefined => liveCategories.find((c) => c.id === id || c.slug === id),
   getCategoryGroups: () => categoryGroups,
-  getHomepageSections: () => [...(liveHomepageSections.length ? liveHomepageSections : homepageSections)].filter((s) => s.visible).sort((a, b) => a.order - b.order),
+  getHomepageSections: () => [...liveHomepageSections].filter((s) => s.visible).sort((a, b) => a.order - b.order),
   getContentPages: () => liveContentPages.filter(page=>page.status==="published"),
   getProducts: (q?: ProductQuery) => queryProducts(q, liveProducts),
   getAllProducts: () => liveProducts,
