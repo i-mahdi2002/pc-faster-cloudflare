@@ -43,7 +43,7 @@ jobs:
           admin_status="$(curl -L --max-redirs 5 --retry 3 --retry-delay 2 --retry-all-errors -sS -o /tmp/admin-setup.html -w '%{http_code}' "$BASE/admin/setup")"
           if [[ "$admin_status" != "200" ]]; then echo "SPA route returned HTTP $admin_status"; cat /tmp/admin-setup.html; exit 1; fi
           grep -qi '<!doctype html>' /tmp/admin-setup.html
-          asset_path="$(grep -oE 'src="/assets/index-[^"]+\\.js"' /tmp/admin-setup.html | head -n1 | cut -d '"' -f2)"
+          asset_path="$(grep -oE 'src="/assets/index-[^"]+\.js"' /tmp/admin-setup.html | head -n1 | cut -d '"' -f2)"
           test -n "$asset_path"
           curl --retry 3 --retry-delay 2 --retry-all-errors -fsS "$BASE$asset_path" -o /dev/null
       - name: Install locked dependencies
