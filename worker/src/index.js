@@ -1151,6 +1151,55 @@ async function handle(request, env) {
       return product?json(product):json({message:"محصول پیدا نشد."},404);
     }
     const path=url.pathname.replace("/api/v1","");
+    if(path==="/account/password" && request.method==="POST"){
+      if(!await csrf(request,env))return json({message:"درخواست از نظر CSRF معتبر نیست."},419);
+
+      // Password changes are available to both customer and administrator sessions.
+      const sessionOptions=[
+        {cookieName:SESSION_COOKIE,token:cookieValue(request,SESSION_COOKIE)},
+        {cookieName:"pcf_customer_session",token:cookieValue(request,"pcf_customer_session")}
+      ];
+      let account=null,activeToken=null;
+      for(const option of sessionOptions){
+        if(!option.token)continue;
+        const candidate=await currentUser(request,env,option.cookieName);
+        if(candidate){account=candidate;activeToken=option.token;break;}
+      }
+      if(!account||!activeToken)return json({message:"برای تغییر رمز عبور ابتدا وارد حساب خود شوید."},401);
+
+      const data=await bodyJson(request);
+      const currentPassword=String(data.current_password||"");
+      const newPassword=String(data.new_password||"");
+      if(!currentPassword||currentPassword.length>200||newPassword.length<12||newPassword.length>200)
+        return json({message:"رمز فعلی الزامی است و رمز جدید باید حداقل ۱۲ کاراکتر داشته باشد."},422);
+      if(currentPassword===newPassword)return json({message:"رمز جدید باید با رمز فعلی متفاوت باشد."},422);
+
+      const stored=await env.DB.prepare("SELECT password_hash FROM users WHERE id=? AND is_active=1 AND deleted_at IS NULL").bind(account.id).first();
+      const parts=String(stored?.password_hash||"").split("$");
+      const iterations=Number(parts[1]);
+      let valid=false;
+      if(parts.length===4&&parts[0]==="pbkdf2"&&Number.isInteger(iterations)&&iterations>=10000&&iterations<=1000000&&/^[a-f0-9]{32}$/i.test(parts[2])&&/^[a-f0-9]{64}$/i.test(parts[3])){
+        const salt=Uint8Array.from(parts[2].match(/.{2}/g)||[],x=>parseInt(x,16));
+        const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(currentPassword),"PBKDF2",false,["deriveBits"]);
+        const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations,hash:"SHA-256"},key,256);
+        const actual=Array.from(new Uint8Array(bits),b=>b.toString(16).padStart(2,"0")).join("");
+        let mismatch=actual.length^parts[3].length;
+        for(let i=0;i<Math.min(actual.length,parts[3].length);i++)mismatch|=actual.charCodeAt(i)^parts[3].charCodeAt(i);
+        valid=mismatch===0;
+      }
+      if(!valid)return json({message:"رمز عبور فعلی صحیح نیست."},403);
+
+      const salt=randomToken(16),newIterations=210000;
+      const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(newPassword),"PBKDF2",false,["deriveBits"]);
+      const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt:Uint8Array.from(salt.match(/.{2}/g),x=>parseInt(x,16)),iterations:newIterations,hash:"SHA-256"},key,256);
+      const hash=Array.from(new Uint8Array(bits),b=>b.toString(16).padStart(2,"0")).join("");
+      const encoded="pbkdf2$"+newIterations+"$"+salt+"$"+hash;
+      const now=new Date().toISOString();
+      await env.DB.prepare("UPDATE users SET password_hash=? WHERE id=? AND is_active=1 AND deleted_at IS NULL").bind(encoded,account.id).run();
+      const revoked=await env.DB.prepare("UPDATE user_sessions SET revoked_at=? WHERE user_id=? AND token_hash<>? AND revoked_at IS NULL").bind(now,account.id,await sha256(activeToken)).run();
+      await audit(env,account.id,"account.password_changed","user",account.id,request,null,{other_sessions_revoked:Number(revoked.meta?.changes||0)});
+      return json({success:true,message:"رمز عبور با موفقیت تغییر کرد. نشست‌های دیگر حساب بسته شدند.",other_sessions_revoked:Number(revoked.meta?.changes||0)});
+    }
     if(path.startsWith("/admin/")){const extra=await adminExtraRoutes(request,env,path,url);if(extra)return extra;}
     if(path.startsWith("/customer/")){const customerResponse=await customerAuthRoutes(request,env,path);if(customerResponse)return customerResponse;}
     if(path.startsWith("/customer/")){const customerDataResponse=await customerDataRoutes(request,env,path,url);if(customerDataResponse)return customerDataResponse;}
