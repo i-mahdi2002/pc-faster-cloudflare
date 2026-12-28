@@ -198,5 +198,45 @@
   "/assets/sv-cpu-CHurUHpu.jpg": {
     "hash": "71fdd1ece066f7d86d96ab9f97172351",
     "size": 57325
+  },
+  "/assets/sv-motherboard-6WVDkWpd.jpg": {
+    "hash": "4919f439ba54efcb72ac448ad86d750b",
+    "size": 65398
+  },
+  "/assets/three-vendor-syEyqQ0G.js": {
+    "hash": "9248763f8e55ebf3a74a78e62b509f28",
+    "size": 555936
+  },
+  "/assets/vazirmatn-arabic-wght-normal-Cafbb7Zc.woff2": {
+    "hash": "9e4362e5ce733c697fac13a669f30b40",
+    "size": 46308
+  },
+  "/assets/vazirmatn-latin-ext-wght-normal-tDTa1Fj6.woff2": {
+    "hash": "1451f4a76c9c2f455edb43a5e36005c6",
+    "size": 21860
+  },
+  "/assets/vazirmatn-latin-wght-normal-BFexNX-K.woff2": {
+    "hash": "d8c65a931d50ce0a06516bec3cb4a088",
+    "size": 34524
+  },
+  "/assets/vendor-BNe0Xlio.js": {
+    "hash": "00b0ec704732af2a37fe5c6231eb2f92",
+    "size": 25479
+  },
+  "/assets/ws-curved-edit-DXiqmIX1.jpg": {
+    "hash": "5e1ecd5b3216996aff20b9006a2686be",
+    "size": 49891
+  },
+  "/assets/ws-editor-C5n9hPtS.jpg": {
+    "hash": "cc1385ded0c139548c188c686b12d4b4",
+    "size": 106270
+  },
+  "/assets/ws-video-B2S5n8-s.jpg": {
+    "hash": "47e079e3c762bb0d48ad79c1adc5426d",
+    "size": 39620
+  },
+  "/index.html": {
+    "hash": "1f57921bf1dec8ee7a70dbc2a944f5d1",
+    "size": 2402
   }
 }
