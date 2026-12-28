@@ -50,7 +50,8 @@ export interface Product {
   id: ID; slug: string; name: string; brand: string; model: string;
   category: ID;                      // Category.id
   image: string; gallery?: string[];
-  price: number;                     // base price (Toman)
+  price: number;                     // List/reference price before discount (Toman)
+  salePrice?: number;                 // Exact current price from the commerce API (Toman)
   discountPercent?: number;          // 0-100
   availability: Availability;
   tags: ("new" | "featured" | "promo" | "bestseller" | "custom")[];
