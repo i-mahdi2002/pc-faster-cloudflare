@@ -6,27 +6,48 @@
 - `/api/*` and `/sanctum/*` are forwarded through the Worker service binding `API`.
 - `API` points to `pc-faster-store-preview-api`.
 - The API Worker binds only to `pc-faster-store-preview-db`.
-- All other requests serve the untouched frontend production build from `frontend/dist/index.html`.
+- Static files are served through the gateway Worker's `ASSETS` binding.
+- The gateway applies the SPA fallback for client-side routes and adds security headers.
 
-## Frontend preservation
+## Frontend/API contract
 
-The files under `frontend/src/**` match the source snapshot in `main`. Do not modify React pages, components, styles, or visual layout as part of this deployment. The build remains a single-file Vite output and the API base path is same-origin (`/api/v1`).
+- React/Vite frontend requests the same-origin `/api/v1` base path.
+- The app bootstraps categories, verified products, store profile, homepage sections, banners, CMS pages and shipping methods from the Preview API.
+- Demo products (`is_demo=1`) are excluded from public catalogue responses.
+- Signed-in wishlist changes are synchronized with the customer's D1 wishlist.
+- Product variants and active warranties are mapped from API responses; the selected warranty code is included in order creation.
+- Cart state remains client-side until checkout; order creation revalidates products, stock, variants, price and address on the API.
 
-## Health checks
+## API Worker notes
+
+- The navigation query reads `navigation_items.sort_order` and aliases it to `position` for the public response.
+- Product list/detail responses include `warranties_json` for active product warranties.
+- Admin writes require session authorization, role permission and CSRF validation.
+- Customer addresses, wishlist, orders and payment receipts are user-scoped.
+- Receipt images are stored in D1, not R2.
+
+## Preview assets and deployment
+
+- The latest frontend build is committed under `frontend/dist/`.
+- `docs/preview-assets-manifest.json` lists the current build assets and their Cloudflare hashes.
+- The active storefront Worker has not yet been redeployed with this latest manifest; its current static asset bundle is older than the latest CI build.
+- To publish a new bundle, create a Worker assets upload session from the manifest, upload only the returned buckets, then create and deploy a new version of `pc-faster-storefront-preview` with the completion JWT, `ASSETS` binding and existing `API` service binding.
+- Do not mark the new frontend build as live until the gateway version and live asset responses are verified.
+
+## Health checks and CI
 
 - `/healthz` checks the API service binding by requesting the public category endpoint.
 - `/api/v1/categories` returns the public category tree.
-- `/api/v1/products` returns the public product catalogue.
-- `/sanctum/csrf-cookie` initializes the CSRF cookie used by the existing frontend client.
+- `/api/v1/products` returns only active, non-demo products.
+- `/api/v1/storefront` returns public settings, banners, pages, navigation and shipping methods.
+- GitHub Actions runs CSRF regression tests, Preview HTTP smoke tests, TypeScript typecheck and a production-mode frontend build.
+- CI builds are serialized so parallel runs cannot race while committing `frontend/dist`.
 
-## Preview data
+## Remaining gates
 
-`worker/seed/preview-demo-content.sql` is a Preview-only seed. It adds disabled demo reviewer accounts, approved sample reviews, banners and published sample content pages. It must not be applied to `pc-faster-store-db` (production).
-
-## Important release limitations
-
-- The preview storefront gateway currently fetches the CI-built single-file HTML from the public GitHub raw-content endpoint and caches it at Cloudflare edge. This keeps the original frontend code unchanged, but is a deployment bridge, not the final static-assets origin.
-- R2 is not enabled in the connected Cloudflare account. Workers Static Assets direct upload can replace the temporary source origin when asset deployment is performed through a local/CI runner or an enabled upload pipeline.
-- The storefront bundle continues to use the original local editorial/product data because no React data-layer changes were made. The Worker API is available at the same origin; the visible frontend's original visual implementation remains unchanged.
-- Online payment and shipping provider integrations are not configured. Orders remain pending and demo products are blocked from real checkout.
-- No production admin account has been created. Bootstrap secrets are configured but must be rotated and used only through a private setup flow.
+- First Owner setup must be completed through the one-time private bootstrap flow.
+- Two admin and two customer Preview accounts must be created after Owner sign-in.
+- Real bank-transfer details and shipping prices are required before checkout can accept real orders.
+- No verified public products exist yet; import real catalogue data before enabling sales.
+- Full browser visual regression and authenticated end-to-end checkout testing remain outstanding.
+- Production and its D1 database remain untouched.
