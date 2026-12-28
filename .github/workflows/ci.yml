@@ -40,6 +40,12 @@ jobs:
           curl --retry 3 --retry-delay 2 --retry-all-errors -fsS "$BASE/api/v1/categories" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert isinstance(d,list), type(d)'
           curl --retry 3 --retry-delay 2 --retry-all-errors -fsS "$BASE/api/v1/products?per_page=3" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert isinstance(d.get("data"),list), d'
           curl --retry 3 --retry-delay 2 --retry-all-errors -fsS "$BASE/api/v1/storefront" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert isinstance(d.get("settings"),list) and isinstance(d.get("shipping_methods"),list) and isinstance(d.get("banners"),list) and isinstance(d.get("pages"),list), d'
+          echo "Admin route first response:"
+          curl --max-redirs 0 -sS -D /tmp/admin-first.headers -o /dev/null "$BASE/admin/setup" || true
+          cat /tmp/admin-first.headers
+          echo "Index HTML first response:"
+          curl --max-redirs 0 -sS -D /tmp/index-first.headers -o /dev/null "$BASE/index.html" || true
+          cat /tmp/index-first.headers
           admin_status="$(curl -L --max-redirs 5 --retry 3 --retry-delay 2 --retry-all-errors -sS -o /tmp/admin-setup.html -w '%{http_code}' "$BASE/admin/setup")"
           if [[ "$admin_status" != "200" ]]; then echo "SPA route returned HTTP $admin_status"; cat /tmp/admin-setup.html; exit 1; fi
           grep -qi '<!doctype html>' /tmp/admin-setup.html
