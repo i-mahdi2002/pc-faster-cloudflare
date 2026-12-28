@@ -34,6 +34,7 @@ jobs:
           curl --retry 3 --retry-delay 2 --retry-all-errors -fsS "$BASE/healthz" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d.get("storefront")=="ok" and d.get("api")=="ok", d'
           curl --retry 3 --retry-delay 2 --retry-all-errors -fsS "$BASE/api/v1/categories" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert isinstance(d,list), type(d)'
           curl --retry 3 --retry-delay 2 --retry-all-errors -fsS "$BASE/api/v1/products?per_page=3" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert isinstance(d.get("data"),list), d'
+          curl --retry 3 --retry-delay 2 --retry-all-errors -fsS "$BASE/api/v1/storefront" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert isinstance(d.get("settings"),list) and isinstance(d.get("shipping_methods"),list) and isinstance(d.get("banners"),list) and isinstance(d.get("pages"),list), d'
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
       - name: TypeScript typecheck
