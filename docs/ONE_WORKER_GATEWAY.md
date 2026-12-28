@@ -30,9 +30,9 @@
 
 - The latest frontend build is committed under `frontend/dist/`.
 - `docs/preview-assets-manifest.json` lists the current build assets and their Cloudflare hashes.
-- The active storefront Worker has not yet been redeployed with this latest manifest; its current static asset bundle is older than the latest CI build.
-- To publish a new bundle, create a Worker assets upload session from the manifest, upload only the returned buckets, then create and deploy a new version of `pc-faster-storefront-preview` with the completion JWT, `ASSETS` binding and existing `API` service binding.
-- Do not mark the new frontend build as live until the gateway version and live asset responses are verified.
+- Storefront gateway version 19 (`cdb39da0-d3b6-4d8b-88b7-9636f629da27`) is deployed at 100% traffic with that manifest.
+- The deployed version includes the `ASSETS` binding and the `API` service binding to `pc-faster-store-preview-api`.
+- CI verifies that `/admin/setup` resolves through the SPA fallback and that the JavaScript asset referenced by the returned HTML is reachable.
 
 ## Health checks and CI
 
