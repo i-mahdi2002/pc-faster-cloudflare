@@ -664,7 +664,7 @@ async function adminExtraRoutes(request, env, path, url, ctx) {
     const name = String(data.name || "").trim();
     const email = String(data.email || "").trim().toLowerCase();
     const password = String(data.password || "");
-    if (name.length < 2 || email !== authenticatedEmail || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || password.length < 16 || password.length > 200) {
+    if (name.length < 2 || email !== authenticatedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 16 || password.length > 200) {
       return json({ message: "نام معتبر، ایمیل حساب احراز هویت‌شده مالک و رمز عبور حداقل ۱۶ کاراکتری الزامی است." }, 422);
     }
 
