@@ -37,30 +37,13 @@ export function BootstrapPage() {
 
     setBusy(true);
     try {
-      // Obtain a CSRF cookie directly from the API host. The token is returned
-      // in JSON because the storefront and API are separate origins.
-      const csrfResponse = await fetch(`${API_ORIGIN}/sanctum/csrf-cookie`, {
-        method: "GET",
-        credentials: "include",
-        cache: "no-store",
-        headers: { Accept: "application/json" },
-      });
-      const csrfPayload = await csrfResponse.json().catch(() => null) as { csrf_token?: string; message?: string } | null;
-      if (!csrfResponse.ok || !csrfPayload?.csrf_token) {
-        throw new Error(csrfPayload?.message || "دریافت کوکی امنیتی از API ناموفق بود. صفحه را تازه‌سازی کنید.");
-      }
-
-      // Cloudflare Access independently authenticates this protected API path.
-      // No client-generated setup token or long-lived bootstrap secret is sent.
+      // The API hostname is protected by the same Cloudflare Access app as this page.
+      // The API validates the Access audience and the signed-in owner email.
       const response = await fetch(`${API_ORIGIN}/api/v1/admin/bootstrap`, {
         method: "POST",
         credentials: "include",
         cache: "no-store",
-        headers: {
-          Accept: "application/json",
-          "Content-Type": "application/json",
-          "X-XSRF-TOKEN": csrfPayload.csrf_token,
-        },
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
         body: JSON.stringify({ name, email: OWNER_EMAIL, password }),
       });
       const payload = await response.json().catch(() => null) as ApiPayload | null;
