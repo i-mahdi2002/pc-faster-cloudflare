@@ -661,6 +661,7 @@ async function adminExtraRoutes(request, env, path, url) {
       return json({id,...body});
     }
     if(method==="DELETE"&&id){
+      if(!await requireCsrf())return json({message:"درخواست از نظر CSRF معتبر نیست."},419);
       const used=await env.DB.prepare("SELECT COUNT(*) AS total FROM products WHERE brand_id=?").bind(id).first();
       if(Number(used?.total||0)>0)return json({message:"این برند به محصول متصل است و قابل حذف نیست."},409);
       const before=await env.DB.prepare("SELECT * FROM brands WHERE id=?").bind(id).first();if(!before)return json({message:"برند پیدا نشد."},404);
@@ -799,6 +800,7 @@ async function adminExtraRoutes(request, env, path, url) {
       return json({success:true});
     }
     if(id&&method==="DELETE"){
+      if(!await requireCsrf())return json({message:"درخواست از نظر CSRF معتبر نیست."},419);
       const before=await env.DB.prepare("SELECT * FROM coupons WHERE id=?").bind(id).first();if(!before)return json({message:"کد تخفیف پیدا نشد."},404);
       await env.DB.prepare("UPDATE coupons SET is_active=0,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(id).run();
       await audit(env,gate.user.id,"coupon.deactivated","coupon",id,request,before,{is_active:false});
@@ -827,6 +829,7 @@ async function adminExtraRoutes(request, env, path, url) {
       await env.DB.prepare("UPDATE content_pages SET title=?,slug=?,body=?,status=?,meta_title=?,meta_description=?,published_at=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(...values,id).run();await audit(env,gate.user.id,"content.updated","content_page",id,request,before,body);return json({success:true});
     }
     if(id&&method==="DELETE"){
+      if(!await requireCsrf())return json({message:"درخواست از نظر CSRF معتبر نیست."},419);
       const before=await env.DB.prepare("SELECT * FROM "+table+" WHERE id=?").bind(id).first();if(!before)return json({message:"مورد پیدا نشد."},404);
       if(isBanner)await env.DB.prepare("UPDATE banners SET is_active=0,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(id).run();
       else await env.DB.prepare("UPDATE content_pages SET status='archived',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(id).run();
