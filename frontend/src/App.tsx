@@ -182,8 +182,6 @@ function CatalogBootstrap() {
 
   if (isAdminRoute) return <RoutesWithShell />;
 
-  if (isAdminRoute) return <RoutesWithShell />;
-
   // Keep the storefront shell interactive while public data refreshes. The
   // previous full-screen loader hid all content behind three API responses.
   return (
@@ -204,9 +202,6 @@ function CatalogBootstrap() {
       )}
     </>
   );
-}
-
-
 }
 
 function RoutesWithShell() {
