@@ -1,0 +1,170 @@
+/**
+ * PC FASTER storefront gateway.
+ *
+ * The React source under frontend/src is kept unchanged. The Vite build is served
+ * as independently cacheable files from the repository's generated dist/ tree.
+ * API and CSRF requests are forwarded through the matching environment's service
+ * binding, keeping browser requests same-origin.
+ *
+ * Once Workers Static Assets is enabled for this Worker, fetchStatic() can be
+ * replaced by env.ASSETS.fetch(request) without changing frontend routes.
+ */
+const FRONTEND_BASE =
+  "https://raw.githubusercontent.com/i-mahdi2002/pc-faster-cloudflare/cloudflare-development/frontend/dist";
+
+const MIME_TYPES = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".avif": "image/avif",
+  ".gif": "image/gif",
+  ".ico": "image/x-icon",
+  ".woff": "font/woff",
+  ".woff2": "font/woff2",
+  ".ttf": "font/ttf",
+  ".otf": "font/otf",
+  ".wasm": "application/wasm",
+};
+
+function contentType(path) {
+  const match = /\.[a-z0-9]+$/i.exec(path);
+  return match ? MIME_TYPES[match[0].toLowerCase()] || "application/octet-stream" : "application/octet-stream";
+}
+
+function isApiPath(pathname) {
+  return pathname === "/api" || pathname.startsWith("/api/") ||
+    pathname === "/sanctum" || pathname.startsWith("/sanctum/");
+}
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}
+
+function securityHeaders(headers) {
+  const next = new Headers(headers);
+  next.set("X-Content-Type-Options", "nosniff");
+  next.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  next.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  next.set("X-Frame-Options", "SAMEORIGIN");
+  return next;
+}
+
+async function fetchStatic(request, ctx) {
+  const incoming = new URL(request.url);
+  let pathname;
+  try {
+    pathname = decodeURIComponent(incoming.pathname);
+  } catch {
+    return new Response("Bad Request", { status: 400 });
+  }
+
+  if (pathname.includes("\\") || pathname.includes("\0") ||
+      pathname.split("/").some(part => part === "." || part === "..")) {
+    return new Response("Bad Request", { status: 400 });
+  }
+
+  let filePath = pathname === "/" ? "/index.html" : pathname;
+  const hasExtension = /\.[a-z0-9]+$/i.test(filePath);
+  const immutable = filePath.startsWith("/assets/") && /-[A-Za-z0-9_-]{6,}\./.test(filePath);
+
+  // Ignore tracking/query parameters when caching the same static file.
+  const cacheUrl = new URL(filePath, incoming.origin);
+  const cacheKey = new Request(cacheUrl.toString(), { method: "GET" });
+  const cache = caches.default;
+  const cached = await cache.match(cacheKey);
+  if (cached) return cached;
+
+  async function getFromOrigin(path) {
+    const target = FRONTEND_BASE + path.split("/").map((part, i) => i ? encodeURIComponent(part) : "").join("/");
+    return fetch(target, { headers: { Accept: "*/*" } });
+  }
+
+  let upstream = await getFromOrigin(filePath);
+
+  // Hash-based client-side routes and non-file navigation use the SPA shell.
+  if (!upstream.ok && !hasExtension && request.method !== "HEAD") {
+    filePath = "/index.html";
+    upstream = await getFromOrigin(filePath);
+  }
+
+  if (!upstream.ok) {
+    return new Response("PC FASTER asset not found.", {
+      status: upstream.status === 404 ? 404 : 502,
+      headers: { "Cache-Control": "no-store" },
+    });
+  }
+
+  const headers = securityHeaders(upstream.headers);
+  headers.set("Content-Type", contentType(filePath));
+  headers.set(
+    "Cache-Control",
+    immutable
+      ? "public, max-age=31536000, s-maxage=31536000, immutable"
+      : "public, max-age=60, s-maxage=300, stale-while-revalidate=600"
+  );
+
+  const response = new Response(request.method === "HEAD" ? null : upstream.body, {
+    status: 200,
+    headers,
+  });
+  ctx.waitUntil(cache.put(cacheKey, response.clone()));
+  return response;
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+
+    if (isApiPath(url.pathname)) {
+      return env.API.fetch(request);
+    }
+
+    if (url.pathname === "/healthz") {
+      try {
+        const probe = await env.API.fetch(new Request(new URL("/api/v1/categories", request.url), {
+          method: "GET",
+          headers: { Accept: "application/json" },
+        }));
+        return json({
+          storefront: "ok",
+          api: probe.ok ? "ok" : "unhealthy",
+          api_status: probe.status,
+          static_origin: "github-build-output",
+        }, probe.ok ? 200 : 503);
+      } catch {
+        return json({ storefront: "ok", api: "unreachable" }, 503);
+      }
+    }
+
+    if (request.method !== "GET" && request.method !== "HEAD") {
+      return new Response("Method Not Allowed", {
+        status: 405,
+        headers: { Allow: "GET, HEAD" },
+      });
+    }
+
+    try {
+      return await fetchStatic(request, ctx);
+    } catch (error) {
+      console.error(JSON.stringify({ service: "pc-faster-storefront", error: String(error) }));
+      return new Response("PC FASTER storefront could not be reached.", {
+        status: 502,
+        headers: { "Cache-Control": "no-store" },
+      });
+    }
+  },
+};
