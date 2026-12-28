@@ -222,7 +222,7 @@ jobs:
           path: /tmp/pc-faster-preview.png
           if-no-files-found: warn
 
-- name: Upload Preview build artifact
+      - name: Upload Preview build artifact
         uses: actions/upload-artifact@v4
         with:
           name: pc-faster-preview-dist
