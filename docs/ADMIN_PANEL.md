@@ -16,6 +16,8 @@ The source repository was checked for an alternate Blade dashboard as well: `bac
 ## Authentication and authorization
 
 - Administrator sessions are issued by the API Worker and stored in the `pcf_session` HttpOnly cookie.
+- Customers and administrators can change their own password through `POST /api/v1/account/password`; the endpoint validates the current password, stores a PBKDF2 hash, checks CSRF, and revokes other active sessions while retaining the current session.
+- The storefront account profile and the administrator panel's **امنیت حساب** screen use this same authenticated endpoint. Password reset without the current password requires a separate verified-email recovery flow and is not exposed as an unauthenticated shortcut.
 - `/sanctum/csrf-cookie` is retained as a compatibility URL for the existing frontend API client. It issues the `XSRF-TOKEN` cookie; unsafe requests must also send `X-XSRF-TOKEN`.
 - Permissions are checked in the Worker against the D1 role/permission tables. Hiding a menu item is not an authorization boundary.
 - The current system roles are `super-admin`, `catalog-manager`, `order-manager`, `inventory-manager`, and `content-manager`.
