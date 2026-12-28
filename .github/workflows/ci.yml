@@ -146,6 +146,11 @@ jobs:
                 consoleMessages.push({ type: message.type(), text: message.text().slice(0, 500) });
               }
             });
+            page.on("request", request => {
+              if (request.url().includes("/api/")) {
+                responses.push({ path: new URL(request.url()).pathname, phase: "request-started" });
+              }
+            });
             page.on("requestfailed", request => failedRequests.push({
               url: request.url(),
               error: request.failure()?.errorText || "unknown",
@@ -182,6 +187,12 @@ jobs:
               const root = document.querySelector("#root");
               return !!root && root.children.length > 0 && !root.querySelector(".preload");
             }, { timeout: 45000 });
+            // Catalog bootstrap deliberately shows a loading state while the public API is queried.
+            // Wait past its 12-second timeout so this test captures the resolved storefront or an error.
+            await page.waitForFunction(
+              () => !document.body.innerText.includes("در حال دریافت اطلاعات به‌روز فروشگاه"),
+              { timeout: 20000 }
+            );
 
             const diagnostics = await page.evaluate(() => ({
               title: document.title,
@@ -205,6 +216,7 @@ jobs:
             await page.screenshot({ path: "/tmp/pc-faster-preview.png", fullPage: true });
 
             assert.ok(diagnostics.bodyText.trim().length > 100, "React storefront rendered no meaningful page content");
+            assert.ok(!diagnostics.bodyText.includes("ارتباط با فروشگاه برقرار نشد"), "Storefront API bootstrap ended in an error state");
             assert.ok(mainAssets.some(asset => asset.url.endsWith(".js") && asset.status === 200 && /^text\/javascript/i.test(asset.contentType)), "Main JS did not load with JavaScript MIME");
             assert.ok(mainAssets.some(asset => asset.url.endsWith(".css") && asset.status === 200 && /^text\/css/i.test(asset.contentType)), "Main CSS did not load with CSS MIME");
             assert.deepEqual(pageErrors, [], "Browser runtime raised a page error");
