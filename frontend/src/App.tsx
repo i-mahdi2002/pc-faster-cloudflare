@@ -50,7 +50,7 @@ function CatalogBootstrap() {
       if(!categoryResponse.ok||!productResponse.ok||!storefrontResponse.ok)throw new Error("دریافت اطلاعات فروشگاه از سرور ناموفق بود.");
       const categoryRows=await categoryResponse.json() as any[];
       const productPayload=await productResponse.json() as {data:any[]};
-      const storefront=await storefrontResponse.json() as {settings:Array<{key:string;value:any}>;shipping_methods:any[]};
+      const storefront=await storefrontResponse.json() as {settings:Array<{key:string;value:any}>;shipping_methods:any[];pages:any[]};
       const homepage=storefront.settings?.find(setting=>setting.key==="homepage_sections")?.value;
       setRemoteHomepageSections(Array.isArray(homepage)?homepage:[]);
       setRemoteStorefront(Object.fromEntries((storefront.settings||[]).map(setting=>[setting.key,setting.value])),storefront.shipping_methods||[]);

@@ -39,7 +39,7 @@ export function Footer() {
         {f.columns.map((c) => (
           <div key={c.title}>
             <h3 className="mb-4 text-sm font-extrabold text-highlight">{c.title}</h3>
-            <ul className="space-y-2.5">{c.links.map((l) => <li key={l.label}><Link to={l.href} className="text-sm text-muted transition hover:text-white">{l.label}</Link></li>)}</ul>
+            <ul className="space-y-2.5">{c.links.map((l:any) => <li key={l.label}><Link to={l.href} className="text-sm text-muted transition hover:text-white">{l.label}</Link></li>)}</ul>
           </div>
         ))}
       </Container>
