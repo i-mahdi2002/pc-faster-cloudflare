@@ -3,6 +3,9 @@ const API_ORIGIN = API_BASE.replace(/\/api\/v\d+\/?$/, "");
 const CSRF_URL = import.meta.env.VITE_SANCTUM_CSRF_URL || `${API_ORIGIN}/sanctum/csrf-cookie`;
 let csrfReady = false;
 let csrfRequest: Promise<void> | null = null;
+// The CSRF cookie belongs to the API origin, so browser JS on the storefront cannot read it cross-origin.
+// Keep the token returned by the dedicated CSRF endpoint in memory and send it as a request header.
+let csrfToken = "";
 
 export class ApiError extends Error {
   status: number;
@@ -22,6 +25,9 @@ async function ensureCsrf(force = false): Promise<void> {
   csrfRequest = (async () => {
     const response = await fetch(CSRF_URL, { credentials: "include", headers: { Accept: "application/json" } });
     if (!response.ok) throw new ApiError("دریافت کوکی امنیتی از سرور ناموفق بود.", response.status);
+    const payload = await response.json().catch(() => null) as { csrf_token?: string } | null;
+    if (!payload?.csrf_token || payload.csrf_token.length < 32) throw new ApiError("پاسخ امنیتی سرور معتبر نیست.", 502);
+    csrfToken = payload.csrf_token;
     csrfReady = true;
   })();
   try { await csrfRequest; }
@@ -29,6 +35,7 @@ async function ensureCsrf(force = false): Promise<void> {
 }
 
 function xsrfToken(): string | undefined {
+  if (csrfToken) return csrfToken;
   const item = document.cookie.split("; ").find(row => row.startsWith("XSRF-TOKEN="));
   if (!item) return undefined;
   try { return decodeURIComponent(item.slice("XSRF-TOKEN=".length)); }
