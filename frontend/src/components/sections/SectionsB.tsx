@@ -1,9 +1,8 @@
-import { lazy, Suspense } from "react";
 import { ArrowLeft, Heart, GitCompareArrows, ShoppingCart, Hand } from "lucide-react";
 import type { Category, GalleryItem, HomepageSection, Product } from "@/data/types";
 import { Img, Carousel, Button, toneOf } from "@/components/ui/primitives";
 import { ProductCard } from "@/components/ui/ProductCard";
-const HardwareScene = lazy(() => import("@/components/three/HardwareScene").then(module => ({ default: module.HardwareScene })));
+import { HardwareScene } from "@/components/three/HardwareScene";
 import { SectionShell } from "./SectionsA";
 import { Link } from "@/lib/router";
 import { useStore } from "@/lib/store";
@@ -87,9 +86,7 @@ export function Hardware3D({ section, products }: { section: HomepageSection; pr
             {section.cta && <Button to={section.cta.href} className="mt-6 self-start">{section.cta.label}<ArrowLeft size={16} /></Button>}
           </div>
           <div className="relative min-h-[320px] md:min-h-[440px]">
-            <Suspense fallback={<div className="absolute inset-0 grid place-items-center bg-bg/20 text-xs text-muted">نمای سه‌بعدی هنگام نمایش بارگذاری می‌شود…</div>}>
-              <HardwareScene variant={c.scene ?? "gpu"} interactive fallbackImage="products/gpu-3.jpg" className="absolute inset-0 cursor-grab active:cursor-grabbing" />
-            </Suspense>
+            <HardwareScene variant={c.scene ?? "gpu"} interactive fallbackImage="products/gpu-3.jpg" className="absolute inset-0 cursor-grab active:cursor-grabbing" />
             <div className="pointer-events-none absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full border border-line bg-bg/70 px-3 py-1.5 text-xs text-muted backdrop-blur"><Hand size={14} />برای چرخاندن بکشید</div>
           </div>
         </div>
