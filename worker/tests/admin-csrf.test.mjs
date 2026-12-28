@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker from "../src/index.js";
+import worker, { verifyAccessJwt } from "../src/index.js";
 
 const roles = [{ id: 1, name: "Super Administrator", slug: "super-admin" }];
 
@@ -180,6 +180,65 @@ const ownerAud = "c9e141584823ae841df23be822164c730dbab683d0f5ec37b02c7c07660b4a
 const ownerEmail = "mmqb2002@gmail.com";
 const ownerCsrf = "c".repeat(48);
 
+
+function encodeBase64Url(value) {
+  const bytes = typeof value === "string" ? new TextEncoder().encode(value) : new Uint8Array(value);
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
+}
+
+async function createAccessJwt(privateKey, header, claims) {
+  const encodedHeader = encodeBase64Url(JSON.stringify(header));
+  const encodedClaims = encodeBase64Url(JSON.stringify(claims));
+  const input = encodedHeader + "." + encodedClaims;
+  const signature = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", privateKey, new TextEncoder().encode(input));
+  return input + "." + encodeBase64Url(signature);
+}
+
+test("verifies Cloudflare Access JWT signature, issuer, audience and expiry", async () => {
+  const now = 1_798_500_000;
+  const pair = await crypto.subtle.generateKey(
+    { name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" },
+    true,
+    ["sign", "verify"]
+  );
+  const jwk = await crypto.subtle.exportKey("jwk", pair.publicKey);
+  jwk.kid = "pcf-owner-test-key";
+  jwk.use = "sig";
+  jwk.alg = "RS256";
+  const jwks = { keys: [jwk] };
+  const header = { alg: "RS256", typ: "JWT", kid: jwk.kid };
+  const baseClaims = {
+    iss: "https://wild-feather-fb5a.cloudflareaccess.com",
+    aud: ownerAud,
+    email: ownerEmail,
+    iat: now - 60,
+    nbf: now - 60,
+    exp: now + 300,
+  };
+
+  const validToken = await createAccessJwt(pair.privateKey, header, baseClaims);
+  const claims = await verifyAccessJwt(validToken, jwks, now);
+  assert.equal(claims?.email, ownerEmail);
+
+  const wrongAudience = await createAccessJwt(pair.privateKey, header, { ...baseClaims, aud: "another-application" });
+  assert.equal(await verifyAccessJwt(wrongAudience, jwks, now), null);
+
+  const wrongIssuer = await createAccessJwt(pair.privateKey, header, { ...baseClaims, iss: "https://attacker.example" });
+  assert.equal(await verifyAccessJwt(wrongIssuer, jwks, now), null);
+
+  const expired = await createAccessJwt(pair.privateKey, header, { ...baseClaims, exp: now - 1 });
+  assert.equal(await verifyAccessJwt(expired, jwks, now), null);
+
+  const wrongEmail = await createAccessJwt(pair.privateKey, header, { ...baseClaims, email: "other@example.com" });
+  assert.equal((await verifyAccessJwt(wrongEmail, jwks, now))?.email, "other@example.com");
+
+  const tampered = validToken.slice(0, validToken.lastIndexOf(".") + 1) + encodeBase64Url(new Uint8Array(256).fill(7));
+  assert.equal(await verifyAccessJwt(tampered, jwks, now), null);
+  assert.equal(await verifyAccessJwt("not-a-jwt", jwks, now), null);
+});
+
 function ownerAccess(email = ownerEmail, aud = ownerAud) {
   return { access: { aud, getIdentity: async () => ({ email }) } };
 }
@@ -190,7 +249,7 @@ function ownerRequest({ email = ownerEmail, includeCsrf = true } = {}) {
     headers.Cookie = `XSRF-TOKEN=${ownerCsrf}`;
     headers["X-XSRF-TOKEN"] = ownerCsrf;
   }
-  return new Request("https://pc-faster-store-preview-api.mmqb2002-04f.workers.dev/api/v1/admin/bootstrap", {
+  return new Request("https://pc-faster-storefront-preview.mmqb2002-04f.workers.dev/api/v1/admin/bootstrap", {
     method: "POST",
     headers,
     body: JSON.stringify({ name: "PC FASTER Owner", email, password: "P".repeat(20) }),
