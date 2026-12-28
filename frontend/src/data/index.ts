@@ -5,8 +5,8 @@
  */
 import { siteSettings } from "./site-settings";
 import { navigation, mobileQuickNav } from "./navigation";
-import { categories, categoryGroups } from "./categories";
-import { products, queryProducts } from "./products";
+import { categoryGroups } from "./categories";
+import { queryProducts } from "./products";
 import { services } from "./services";
 import { gallery } from "./gallery";
 import { footer } from "./footer";

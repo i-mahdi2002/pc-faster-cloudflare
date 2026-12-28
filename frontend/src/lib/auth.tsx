@@ -1,10 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { customerApi, type CustomerUser } from "@/lib/api/client";
+import { customerApi, type CustomerUser, type CustomerNotice } from "@/lib/api/client";
 
 interface AuthContextValue {
   user: CustomerUser | null;
   loading: boolean;
   error: string;
+  notices: CustomerNotice[];
   login: (identity: string, password: string) => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -16,6 +17,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user,setUser]=useState<CustomerUser|null>(null);
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState("");
+  const [notices,setNotices]=useState<CustomerNotice[]>([]);
   const refresh=useCallback(async()=>{
     try { const result=await customerApi.me(); setUser(result.user); setError(""); }
     catch(cause) {
@@ -24,6 +26,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally { setLoading(false); }
   },[]);
   useEffect(()=>{void refresh();},[refresh]);
+  useEffect(()=>{if(!user){setNotices([]);return;}let alive=true;customerApi.notifications().then(result=>{if(alive)setNotices(result.data);}).catch(()=>{if(alive)setNotices([]);});return()=>{alive=false;};},[user]);
   const login=useCallback(async(identity:string,password:string)=>{
     const result=await customerApi.login(identity,password); setUser(result.user); setError("");
   },[]);
@@ -34,7 +37,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const updateProfile=useCallback(async(data:Partial<CustomerUser>)=>{
     const result=await customerApi.updateProfile(data);setUser(result.user);return result.user;
   },[]);
-  const value=useMemo(()=>({user,loading,error,login,register,logout,updateProfile,refresh}),[user,loading,error,login,register,logout,updateProfile,refresh]);
+  const value=useMemo(()=>({user,loading,error,notices,login,register,logout,updateProfile,refresh}),[user,loading,error,notices,login,register,logout,updateProfile,refresh]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 export const useAuth=()=>useContext(Ctx);

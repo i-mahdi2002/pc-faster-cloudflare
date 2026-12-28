@@ -205,7 +205,6 @@ function AdminWorkspace({ user, onLogout }: { user: BackendUser; onLogout: () =>
   };
 
   const supportedSection = section === "overview" || section === "products" || section === "categories" || section === "settings";
-  const unavailableText = "API این ماژول در سرویس Worker وجود دارد، اما رابط مدیریتی آن هنوز در این نسخه فعال نشده است. برای جلوگیری از نمایش داده ساختگی یا عملیات غیرواقعی، این بخش تا تکمیل رابط کاربری غیرفعال می‌ماند.";
 
   return <div dir="rtl" className={`admin-app ${sidebarOpen ? "" : "admin-compact-sidebar"}`}>
     <aside className={`admin-sidebar ${sidebarOpen ? "" : "is-collapsed"} ${mobileMenu ? "mobile-open" : ""}`}>

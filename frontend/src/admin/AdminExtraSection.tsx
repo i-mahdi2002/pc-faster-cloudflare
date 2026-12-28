@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Activity, Check, X, RefreshCw, LoaderCircle, Eye, ShieldCheck, Package, Users, ShoppingCart, Tag, FileText, Boxes } from "lucide-react";
+import { Activity, Check, X, RefreshCw, LoaderCircle, Eye, Package, Users, ShoppingCart, Tag, FileText, Boxes } from "lucide-react";
 import { apiRequest } from "@/lib/api/client";
 
 type Section="orders"|"inventory"|"customers"|"reviews"|"discounts"|"content"|"analytics"|"admins";
@@ -7,7 +7,7 @@ const fa=(v:any)=>Number(v||0).toLocaleString("fa-IR");
 const toman=(v:any)=>fa(v)+" تومان";
 const statusText=(v:string)=>({awaiting_payment:"در انتظار پرداخت",pending_review:"در انتظار بررسی",paid:"پرداخت‌شده",processing:"در حال پردازش",shipped:"ارسال‌شده",delivered:"تحویل‌شده",cancelled:"لغوشده",refunded:"مرجوع‌شده",pending:"در انتظار بررسی",approved:"تأییدشده",rejected:"ردشده"}[v]||v);
 export function AdminExtraSection({section}:{section:Section}){
- const [rows,setRows]=useState<any[]>([]),[summary,setSummary]=useState<any>(null),[roles,setRoles]=useState<any[]>([]),[permissions,setPermissions]=useState<any[]>([]);
+ const [rows,setRows]=useState<any[]>([]),[summary,setSummary]=useState<any>(null),[roles,setRoles]=useState<any[]>([]);
  const [busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const [receipt,setReceipt]=useState<any>(null),[receiptOrder,setReceiptOrder]=useState<number|null>(null);
  const [quantities,setQuantities]=useState<Record<number,string>>({});
@@ -24,7 +24,7 @@ export function AdminExtraSection({section}:{section:Section}){
    else if(section==="reviews"){const r:any=await apiRequest("/admin/reviews");setRows(r.data||[]);}
    else if(section==="discounts"){const r:any=await apiRequest("/admin/coupons");setRows(r.data||[]);}
    else if(section==="content"){const path=contentTab==="banners"?"/admin/banners":"/admin/content/pages";const r:any=await apiRequest(path);setRows(r.data||[]);}
-   else if(section==="admins"){const [a,r]:any[]=await Promise.all([apiRequest("/admin/admins"),apiRequest("/admin/roles")]);setRows(a.data||[]);setRoles(r.roles||[]);setPermissions(r.permissions||[]);}
+   else if(section==="admins"){const [a,r]:any[]=await Promise.all([apiRequest("/admin/admins"),apiRequest("/admin/roles")]);setRows(a.data||[]);setRoles(r.roles||[]);}
   }catch(e){setError(e instanceof Error?e.message:"دریافت اطلاعات ناموفق بود.");}
   finally{setLoading(false);}
  },[section,contentTab]);
@@ -35,7 +35,7 @@ export function AdminExtraSection({section}:{section:Section}){
  const saveContent=async(e:FormEvent)=>{e.preventDefault();const path=contentTab==="banners"?"/admin/banners":"/admin/content/pages";const body=contentTab==="banners"?contentForm:{title:contentForm.title,slug:contentForm.slug,body:contentForm.body,status:contentForm.status};await action(()=>apiRequest(path,{method:"POST",body:JSON.stringify(body)}),"محتوا ذخیره شد.");setContentForm({title:"",slug:"",body:"",slot:"home",description:"",image_path:"",href:"",action_label:"",status:"draft"});};
  const title=({orders:"سفارش‌ها",inventory:"انبار و موجودی",customers:"مشتریان",reviews:"دیدگاه‌ها و پرسش‌ها",discounts:"تخفیف‌ها و کدها",content:"محتوا و بنرها",analytics:"گزارش‌ها و تحلیل",admins:"مدیران و دسترسی‌ها"} as Record<Section,string>)[section];
  return <section className="space-y-5">
-  <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-black">{title}</h2><p className="mt-1 text-xs text-muted">اطلاعات و عملیات این بخش مستقیماً از API Worker دریافت و ذخیره می‌شود.</p></div><button onClick={()=>void load()} className="admin-btn secondary"><RefreshCw size={15}/> تازه‌سازی</button></div>
+  <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-black">{title}</h2><p className="mt-1 text-xs text-muted">اطلاعات و عملیات این بخش مستقیماً از API Worker دریافت و ذخیره می‌شود.</p></div><button disabled={busy} onClick={()=>void load()} className="admin-btn secondary"><RefreshCw size={15}/> تازه‌سازی</button></div>
   {error&&<div role="alert" className="admin-alert error">{error}</div>}{notice&&<div role="status" className="admin-alert success">{notice}</div>}
   {loading?<div className="admin-card flex items-center gap-3 p-8"><LoaderCircle className="spin"/> در حال دریافت داده‌های سرور…</div>:null}
   {!loading&&section==="analytics"&&summary&&<div className="admin-stats-grid">{[["سفارش‌ها",summary.orders,ShoppingCart],["مشتریان",summary.customers,Users],["محصولات",summary.products,Package],["اقلام کم‌موجود",summary.low_stock_items,Boxes],["درآمد تأییدشده",toman(summary.revenue_toman),Activity]].map(([label,value,Icon]:any)=><div className="admin-card p-5" key={label}><Icon size={20}/><p className="mt-3 text-xs text-muted">{label}</p><b className="mt-1 block text-2xl">{typeof value==="number"?fa(value):value}</b></div>)}</div>}
