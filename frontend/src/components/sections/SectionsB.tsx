@@ -12,6 +12,7 @@ import { cn } from "@/utils/cn";
 
 /* ---------- E. generic product carousel (new arrivals etc.) ---------- */
 export function ProductCarouselSection({ section, products }: { section: HomepageSection; products: Product[] }) {
+  if (products.length === 0) return null;
   const tone = toneOf(section.background);
   return (
     <SectionShell section={section}>
@@ -22,6 +23,7 @@ export function ProductCarouselSection({ section, products }: { section: Homepag
 
 /* ---------- F. Custom PC / special editions ---------- */
 export function CustomBuilds({ section, products }: { section: HomepageSection; products: Product[] }) {
+  if (products.length === 0) return null;
   const { addToCart, toggleWishlist, toggleCompare, wishlist, compare } = useStore();
   return (
     <SectionShell section={section} className="bg-[radial-gradient(ellipse_at_top,rgba(120,59,255,.18),transparent_60%)]">
@@ -148,7 +150,7 @@ export function MonitorShowcase({ section, products }: { section: HomepageSectio
             <span className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-sm font-bold text-ink">{section.cta?.label}<ArrowLeft size={15} /></span>
           </div>
         </Link>
-        <div className="min-w-0"><Carousel itemClass="w-[186px] sm:w-[216px]">{products.map((p) => <ProductCard key={p.id} product={p} />)}</Carousel></div>
+        {products.length > 0 && <div className="min-w-0"><Carousel itemClass="w-[186px] sm:w-[216px]">{products.map((p) => <ProductCard key={p.id} product={p} />)}</Carousel></div>}
       </div>
     </SectionShell>
   );
@@ -186,7 +188,7 @@ export function AccessoriesSection({ section, products, categories }: { section:
           </Link>
         ))}
       </div>
-      <Carousel>{products.map((p) => <ProductCard key={p.id} product={p} />)}</Carousel>
+      {products.length > 0 && <Carousel>{products.map((p) => <ProductCard key={p.id} product={p} />)}</Carousel>}
     </SectionShell>
   );
 }
