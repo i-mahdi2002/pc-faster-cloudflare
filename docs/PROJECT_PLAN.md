@@ -1,66 +1,54 @@
-# PC FASTER Cloudflare — nine-stage implementation plan
+# PC FASTER Cloudflare — implementation and audit plan
 
 ## Non-negotiable constraints
-1. The original storefront UI is the design authority; visual redesign and source UI edits are out of scope.
-2. Backend DTOs and endpoints must serve the existing frontend.
-3. Production and Preview use distinct Workers and D1 databases.
-4. No AI Agent resources, secrets, service bindings or quotas are reused.
-5. Demo records are isolated to Preview and blocked from checkout.
+1. The original `i-mahdi2002/pc-faster` repository is the visual/interaction reference.
+2. Preserve the existing PC FASTER design; prioritize data correctness, backend, security and performance.
+3. Preview and Production Workers/D1 remain isolated.
+4. Never publish demo or unverified commercial data.
+5. A passing build is not a deployment; verify active Cloudflare Worker versions.
 
-## Progress
+## Current stage status
 
-| # | Stage | Current result | Status |
+| Stage | Work | Status |
+|---|---|---|
+| 1 | Original source/snapshot comparison | Initial import confirmed; visual pages mostly retained; integration files intentionally changed |
+| 2 | Migration contract and API mapping audit | In progress; root causes recorded in `docs/MIGRATION_AUDIT.md` |
+| 3 | D1 schema and Preview data audit | Schema deployed; data readiness incomplete |
+| 4 | Worker security and API regression coverage | Implemented; Worker tests passing |
+| 5 | Public storefront hydration | Categories/products/settings/pages/banners are API-backed; price, specs, stock and pagination corrections committed |
+| 6 | Customer cart/account/checkout | Auth, profile, wishlist and order backend exists; cart remains localStorage; full authenticated checkout acceptance pending |
+| 7 | Admin management UI | Overview, basic products, categories and panel preferences available; other modules remain incomplete UI |
+| 8 | Workers Static Assets and CI | Build/manifest flow exists; CI does not activate a new Worker version |
+| 9 | Browser acceptance and release | Local build browser test added; full admin and real checkout acceptance pending |
+
+## Major issues found and corrected in source
+
+- Product create/update silently defaulted to demo: API now requires explicit `is_demo`; ProductEditor exposes the status.
+- Price was being discounted twice: UI now uses exact selling price and adds options once.
+- Public API omitted product specifications and variant stock: fields are now returned from D1 and mapped.
+- Catalog bootstrap only loaded the first 60 products: pagination is followed and endpoint-specific failures are reported.
+- Remote store settings did not trigger a render; Header used module-level settings and local promo banner content: hydration now triggers render and the Header consumes API data.
+- Hardcoded homepage demo sections were shown when no sections were published: homepage now shows a neutral managed-content empty state.
+- Sample contact details and trust badges were visible: known placeholders were removed.
+- Header sign-in links used a nonexistent `/login` route: links now point to `/account`.
+- Admin UI copy still referred to Laravel/Sanctum and claimed existing Worker endpoints were missing: wording was corrected.
+
+## Remaining work
+
+- Add complete UI flows for orders, inventory, customers, reviews, discounts, content, analytics, roles/admins, global store settings, banners, pages, shipping methods and homepage sections.
+- Implement managed navigation and Footer content; current navigation/Footer/editorial service/gallery records still contain local definitions.
+- Extend ProductEditor to manage image upload/order, brands, attributes/specifications, variants, warranties and inventory.
+- Persist carts to D1 for cross-device use.
+- Complete Owner bootstrap and authenticated browser acceptance.
+- Configure real verified product data, contact details, banking, shipping and legal/store content.
+- Add a repeatable, Preview-only Cloudflare deploy workflow that uploads Static Assets and activates a new version while retaining bindings.
+- Reproduce the reported user-side latency on the user's actual browser/network before claiming it solved.
+
+## Environments
+
+| Environment | Storefront | API | Database |
 |---|---|---|---|
-| 1 | Preserve original source | 223 source files copied; original repository left untouched; frontend source tree in development matches the original snapshot | Complete |
-| 2 | Audit UI and contracts | Existing React pages, data provider, API client and admin routes reviewed; preservation contract documented | Partial; full visual/E2E review remains |
-| 3 | Database design | Separate EU Production/Preview D1 databases, 43 tables, migrations and Preview-only sample content | Complete for current schema |
-| 4 | Worker API and security | Separate API Workers; cookie sessions, PBKDF2 password verification, CSRF, CORS allowlist, rate limits, permission gates and audit logging | Implemented; live E2E still pending |
-| 5 | Storefront catalogue | Public categories/products endpoints and seeded Preview categories, brands and 43 demo products | Backend complete; untouched frontend still uses its original local catalogue |
-| 6 | Customer account and checkout | Customer auth/profile/address/wishlist/notification/order API paths exist; unpaid order flow and demo-product purchase guard exist | Backend partial; original customer UI remains unconnected |
-| 7 | Admin panel | Original admin UI files restored unchanged; API routes exist for catalog, preferences, reviews, banners/content and other management functions | Partial; first Super Admin not provisioned and live admin test pending |
-| 8 | Hosting and CI | Production and Preview storefront gateway Workers deployed; each routes API paths through a Service Binding; Vite single-file build and CI verified | Partial; GitHub raw-content origin is temporary |
-| 9 | Acceptance and release | Preview sample dataset and independent Production resources ready; deployment metadata and bindings verified | Partial; browser E2E, first admin, native static assets, verified Production data, payment/shipping and custom domain remain |
+| Preview | `pc-faster-storefront-preview` | `pc-faster-store-preview-api` | `pc-faster-store-preview-db` |
+| Production | `pc-faster-storefront` | `pc-faster-store-api` | `pc-faster-store-db` |
 
-## Live environments
-
-| Environment | Storefront | API | D1 |
-|---|---|---|---|
-| Preview | https://pc-faster-storefront-preview.mmqb2002-04f.workers.dev | https://pc-faster-store-preview-api.mmqb2002-04f.workers.dev | `pc-faster-store-preview-db` |
-| Production | https://pc-faster-storefront.mmqb2002-04f.workers.dev | https://pc-faster-store-api.mmqb2002-04f.workers.dev | `pc-faster-store-db` |
-
-Both storefront gateways route `/api/*` and `/sanctum/*` through an API Service Binding. `/healthz` probes the matching API's public categories endpoint.
-
-## Verified Preview data
-
-- 16 categories.
-- 23 brands.
-- 43 products, all `is_demo=1`.
-- 10 approved sample reviews.
-- 3 sample banners.
-- 4 published sample content pages.
-- 5 inactive demo reviewer accounts.
-- 0 orders.
-
-Production has no seeded demo products, users or orders.
-
-## Verification notes
-
-- The frontend CI production build completed successfully in run `52273947797`.
-- The TypeScript check is configured as non-blocking so the untouched original frontend can still build. The original source reports four known TypeScript errors; this is not a clean typecheck.
-- Frontend source files under `frontend/src/**` were compared against `main` and showed no source diff. The only frontend-path addition is the generated `frontend/dist/index.html`.
-- Cloudflare metadata confirms both storefront Worker deployments, matching Service Bindings and matching D1 bindings on the API Workers.
-- Browser-based site rendering and live E2E requests could not be independently exercised from this execution environment; the supplied URLs should be opened in a normal browser for that final verification.
-
-## Release blockers
-
-- Storefront delivery currently uses a cached public GitHub raw-content origin; migrate it to native Workers Static Assets through a repeatable upload pipeline.
-- R2 is not enabled for this account and Pages Git integration failed. No paid subscription was added.
-- No initial Super Administrator exists yet; use the private one-time bootstrap flow rather than a committed default password.
-- Preview's data is labelled demo and cannot be considered verified commercial inventory.
-- Production catalogue/stock, shipping rates, payment provider configuration and legal/store settings are not complete.
-- Customer account pages remain the original unconnected experience by design.
-- No custom domain has been attached yet.
-
-## Production acceptance gate
-
-Do not declare production-ready until static assets are deployed natively, a first admin is securely provisioned, verified catalogue/stock is loaded, payment/shipping are configured, and browser visual regression plus auth/RBAC/order-flow tests pass.
+All current work is Preview-only. Production remains untouched.
