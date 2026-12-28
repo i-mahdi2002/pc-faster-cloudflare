@@ -181,6 +181,18 @@ export default {
       }
     }
 
+    // Serve a lightweight tab icon so browsers do not receive a noisy 404.
+    if (url.pathname === "/favicon.ico" || url.pathname === "/favicon.svg") {
+      const icon = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#8b5cf6"/><stop offset="1" stop-color="#ec4899"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="#171421"/><path d="M13 14h25a13 13 0 0 1 0 26H27v10H13V14zm14 12v4h11a2 2 0 0 0 0-4H27z" fill="url(#g)"/><path d="M43 40h8v10h-8z" fill="#fff"/></svg>';
+      return new Response(icon, {
+        headers: {
+          "Content-Type": "image/svg+xml; charset=utf-8",
+          "Cache-Control": "public, max-age=86400",
+          "X-Content-Type-Options": "nosniff",
+        },
+      });
+    }
+
     if (request.method !== "GET" && request.method !== "HEAD") {
       return new Response("Method Not Allowed", {
         status: 405,
