@@ -68,7 +68,8 @@ function CatalogBootstrap() {
           discountPercent:compare>price&&compare>0?Math.round((compare-price)*100/compare):0,
           availability:Number(row.stock_quantity||0)>0?"in-stock":"out-of-stock",
           tags:row.is_featured?["featured"]:[],specs:[],contentMode:"verified",
-          variants:(row.variants||[]).map((variant:any)=>({id:String(variant.id),label:String(variant.name),kind:"edition",priceDelta:Number(variant.price_delta_toman||0),availability:"in-stock",sku:variant.sku}))
+          variants:(row.variants||[]).map((variant:any)=>({id:String(variant.id),label:String(variant.name),kind:"edition",priceDelta:Number(variant.price_delta_toman||0),availability:"in-stock",sku:variant.sku})),
+          warranties:(row.warranties||[]).map((warranty:any)=>({id:String(warranty.code),label:String(warranty.label),months:Number(warranty.months||0),priceDelta:Number(warranty.price_delta_toman||0)}))
         } as Product;
       });
       if(active)setRemoteCatalog(nextProducts,nextCategories);
