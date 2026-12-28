@@ -29,13 +29,11 @@ Do not mark demo products as real merely to make the catalog look populated. Imp
 ## First Owner setup
 
 1. Open the Preview storefront and visit `/admin/setup`.
-2. Generate and copy the one-time token shown on that page.
-3. In Cloudflare Dashboard, open **Workers & Pages → pc-faster-store-preview-api → Settings → Variables and Secrets**.
-4. Create or replace the **Secret** named `BOOTSTRAP_TOKEN` with the copied token. Never add this value to Git.
-5. Return to `/admin/setup`, enter the Owner display name, `mmqb2002@gmail.com`, and a strong password of at least 16 characters, then create the Super Admin.
-6. Sign in at `/admin`.
+2. Complete the Cloudflare Access email one-time password challenge for `mmqb2002@gmail.com`.
+3. Enter the Owner display name, choose a password of at least 16 characters, repeat it, and submit the form. Do not send the password to anyone or store it in Git.
+4. Sign in at `/admin` with the Owner email and the password chosen in the setup form.
 
-The bootstrap endpoint is one-time and refuses to create another Owner after the bootstrap marker has been written. The Production database and Worker are not used by this setup flow.
+The storefront and bootstrap API use the same origin. Cloudflare Access protects both the setup page and the bootstrap endpoint. The API independently verifies the signed Access JWT (signature, issuer, application audience, validity period and exact Owner email) before it can create the first Super Admin. The password is PBKDF2-hashed with a random salt. A conditional D1 transaction allows only one successful bootstrap; the setup is permanently locked after the Owner is created. There is no manual bootstrap token or `BOOTSTRAP_TOKEN` secret. The Production Worker and database are not used by this flow.
 
 ## Admin accounts and customer accounts
 
