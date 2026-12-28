@@ -95,10 +95,6 @@
     "hash": "c5442ebdf435eed187172ba6d0e006dd",
     "size": 28692
   },
-  "/assets/index-CExFtsIS.js": {
-    "hash": "a4a5b8ebdf06e8ebf4151d49c801e12d",
-    "size": 255565
-  },
   "/assets/index-CONKF-gW.css": {
     "hash": "19bd5c6a0be3e9a0ccf959cb5e804d80",
     "size": 108779
@@ -236,7 +232,11 @@
     "size": 39620
   },
   "/index.html": {
-    "hash": "1f57921bf1dec8ee7a70dbc2a944f5d1",
+    "hash": "c43f4dde8c25eebc8a56546eb86a2b20",
     "size": 2402
+  },
+  "/assets/index-DTzl4bnf.js": {
+    "hash": "eadc49acd4be558c1dcb6563e8e177bc",
+    "size": 256331
   }
 }
