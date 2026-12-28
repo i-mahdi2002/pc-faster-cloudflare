@@ -308,7 +308,7 @@ function SettingsSection({ preferences, globalPreferences, scope, loading, savin
 }
 
 function ProductEditor({ product, categories, onClose, onSave }: { product: ProductRecord | null; categories: CategoryRecord[]; onClose: () => void; onSave: (data: Partial<ProductRecord>) => Promise<void> }) {
-  const [form, setForm] = useState({ category_id: String(product?.category_id ?? ""), brand_id: String(product?.brand_id ?? ""), name: product?.name ?? "", slug: product?.slug ?? "", sku: product?.sku ?? "", model: product?.model ?? "", short_description: product?.short_description ?? "", description: product?.description ?? "", price_toman: String(product?.price_toman ?? ""), compare_at_price_toman: String(product?.compare_at_price_toman ?? ""), status: product?.status ?? "draft", is_featured: product?.is_featured ?? false });
+  const [form, setForm] = useState({ category_id: String(product?.category_id ?? ""), brand_id: String(product?.brand_id ?? ""), name: product?.name ?? "", slug: product?.slug ?? "", sku: product?.sku ?? "", model: product?.model ?? "", short_description: product?.short_description ?? "", description: product?.description ?? "", price_toman: String(product?.price_toman ?? ""), compare_at_price_toman: String(product?.compare_at_price_toman ?? ""), status: product?.status ?? "draft", is_featured: product?.is_featured ?? false, is_demo: product?.is_demo ?? false });
   const [busy, setBusy] = useState(false); const [error, setError] = useState("");
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => setForm(old => ({ ...old, [key]: value }));
   const submit = async (event: FormEvent) => {
@@ -317,7 +317,7 @@ function ProductEditor({ product, categories, onClose, onSave }: { product: Prod
     if (!/^\d+$/.test(form.price_toman) || Number(form.price_toman) < 0) { setError("قیمت باید عدد صحیح نامنفی باشد."); return; }
     if (form.compare_at_price_toman && (!/^\d+$/.test(form.compare_at_price_toman) || Number(form.compare_at_price_toman) < 0)) { setError("قیمت قبل از تخفیف باید عدد صحیح نامنفی باشد."); return; }
     setBusy(true);
-    try { await onSave({ category_id: Number(form.category_id), brand_id: form.brand_id ? Number(form.brand_id) : null, name: form.name.trim(), slug: form.slug.trim(), sku: form.sku.trim(), model: form.model.trim() || null, short_description: form.short_description.trim() || null, description: form.description.trim() || null, price_toman: Number(form.price_toman), compare_at_price_toman: form.compare_at_price_toman ? Number(form.compare_at_price_toman) : null, status: form.status as ProductRecord["status"], is_featured: form.is_featured }); }
+    try { await onSave({ category_id: Number(form.category_id), brand_id: form.brand_id ? Number(form.brand_id) : null, name: form.name.trim(), slug: form.slug.trim(), sku: form.sku.trim(), model: form.model.trim() || null, short_description: form.short_description.trim() || null, description: form.description.trim() || null, price_toman: Number(form.price_toman), compare_at_price_toman: form.compare_at_price_toman ? Number(form.compare_at_price_toman) : null, status: form.status as ProductRecord["status"], is_featured: form.is_featured, is_demo: form.is_demo }); }
     catch (cause) { setError(cause instanceof Error ? cause.message : "ذخیره محصول ناموفق بود."); }
     finally { setBusy(false); }
   };
@@ -327,11 +327,12 @@ function ProductEditor({ product, categories, onClose, onSave }: { product: Prod
     <label>کد کالا (SKU)<input className={inputClass} required maxLength={100} dir="ltr" value={form.sku} onChange={event => set("sku", event.target.value)}/></label>
     <label>مدل<input className={inputClass} maxLength={180} value={form.model} onChange={event => set("model", event.target.value)}/></label>
     <label>دسته‌بندی<select className={inputClass} required value={form.category_id} onChange={event => set("category_id", event.target.value)}><option value="">انتخاب دسته‌بندی</option>{flatten(categories).map(({ item, depth }) => <option key={item.id} value={item.id}>{"　".repeat(depth)}{item.name}</option>)}</select></label>
-    <label>شناسه برند (اختیاری)<input className={inputClass} type="number" min="1" value={form.brand_id} onChange={event => set("brand_id", event.target.value)}/><small>در بک‌اند API فهرست برندها وجود ندارد؛ شناسه باید از قبل در دیتابیس موجود باشد.</small></label>
+    <label>شناسه برند (اختیاری)<input className={inputClass} type="number" min="1" value={form.brand_id} onChange={event => set("brand_id", event.target.value)}/><small>API مدیریت برندها موجود است؛ انتخاب‌گر برند در این فرم هنوز تکمیل نشده است.</small></label>
     <label>قیمت (تومان)<input className={inputClass} required type="number" min="0" step="1" value={form.price_toman} onChange={event => set("price_toman", event.target.value)}/></label>
     <label>قیمت قبل از تخفیف<input className={inputClass} type="number" min="0" step="1" value={form.compare_at_price_toman} onChange={event => set("compare_at_price_toman", event.target.value)}/></label>
     <label>وضعیت<select className={inputClass} value={form.status} onChange={event => set("status", event.target.value as ProductRecord["status"])}><option value="draft">پیش‌نویس</option><option value="active">فعال</option><option value="archived">بایگانی‌شده</option></select></label>
     <label className="admin-form-check"><input type="checkbox" checked={form.is_featured} onChange={event => set("is_featured", event.target.checked)}/> محصول ویژه</label>
+    <label className="admin-form-check wide"><input type="checkbox" checked={form.is_demo} onChange={event => set("is_demo", event.target.checked)}/> محتوای آزمایشی (در فروشگاه عمومی نمایش داده نمی‌شود)</label>
     <label className="wide">توضیح کوتاه<textarea className={inputClass} maxLength={1000} rows={3} value={form.short_description} onChange={event => set("short_description", event.target.value)}/></label>
     <label className="wide">توضیحات کامل<textarea className={inputClass} rows={5} value={form.description} onChange={event => set("description", event.target.value)}/></label>
     {error && <div className="admin-inline-error wide"><AlertCircle size={16}/>{error}</div>}
