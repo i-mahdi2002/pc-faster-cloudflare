@@ -8,6 +8,11 @@ on:
   pull_request:
     branches: [main, cloudflare-development]
 
+# Serialize Preview builds so parallel pushes cannot race while committing frontend/dist.
+concurrency:
+  group: pcf-cloudflare-ci-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
