@@ -1,46 +1,46 @@
 {
-  "/assets/AccountPage-RHNz_2lW.js": {
-    "hash": "b6e541c1cfdfd5521a060a132de6e57d",
+  "/assets/AccountPage-hNqzWGlY.js": {
+    "hash": "3dcf1a83c0656d9d73459940e86c9d33",
     "size": 20066
   },
   "/assets/AdminPage-Bfd-Ph_r.css": {
     "hash": "d7d4162e388749e71c4091aa1dcdfe4a",
     "size": 30698
   },
-  "/assets/AdminPage-kO_wgGnQ.js": {
-    "hash": "c99b37d491be935cb49159051c4e916a",
+  "/assets/AdminPage-CLIv2UHd.js": {
+    "hash": "1ce36866d83e3f781bf74c4445830624",
     "size": 43155
   },
-  "/assets/BootstrapPage-TbfKTQ3Y.js": {
-    "hash": "e4522dee625c10080037774c21030fbe",
+  "/assets/BootstrapPage-C-ptuYWw.js": {
+    "hash": "0a53aad33418f23a893484d2d2f7eec3",
     "size": 5833
   },
-  "/assets/CartPage-CgnBJreZ.js": {
-    "hash": "977b84ed42e4be36ed6b4cd5d3bbcdcf",
+  "/assets/CartPage-CwaVPP6Z.js": {
+    "hash": "4a1503605087f51febfd65ee4a1952e3",
     "size": 13726
   },
-  "/assets/ContentPages-CMurv5ka.js": {
-    "hash": "2941e4a3fdc481175c0bd79dc9d6ee9a",
+  "/assets/ContentPages-sLq0kV_-.js": {
+    "hash": "ea9436bc3c7334e69d53856440968494",
     "size": 35379
   },
-  "/assets/EditorialPage-BzXnC8aJ.js": {
-    "hash": "cc73a89e83aa161dd0f260adc1340e0c",
+  "/assets/EditorialPage-DnOZ4mp0.js": {
+    "hash": "1e55b517beee2c2de229807ee302777c",
     "size": 6915
   },
-  "/assets/FilterableProductGrid-NmTdvqvL.js": {
-    "hash": "23496340267d9ca20eeb8dcbf8a5e2a2",
+  "/assets/FilterableProductGrid-vhSOII_8.js": {
+    "hash": "4f8121bbcf42cb9b69c8d6c35648d4ea",
     "size": 7943
   },
-  "/assets/PriceRangeFilter-CQB0u7T9.js": {
-    "hash": "7019c9097db7ed5cef67a3e7e5c08389",
+  "/assets/PriceRangeFilter-5byznBtg.js": {
+    "hash": "cc4062beeec36d1b6ccd3604d5bcffd0",
     "size": 2304
   },
-  "/assets/ProductPage-lWB0GKrG.js": {
-    "hash": "a5fb3d1b64f174102e1d0104df19c3b9",
+  "/assets/ProductPage-CHtjCbBS.js": {
+    "hash": "3538c2588e1585d6ff590506f2e653e7",
     "size": 24077
   },
-  "/assets/ShopPage-DwrU0X79.js": {
-    "hash": "1fca58c6e4173e728dfe1a362ad4b165",
+  "/assets/ShopPage-DuGmCw3G.js": {
+    "hash": "b103d72462760b43a71bdd1059f613b8",
     "size": 12386
   },
   "/assets/cooler-1-CywKIsYR.jpg": {
@@ -139,13 +139,13 @@
     "hash": "32851ae69d64b165a826c67b7c8cb205",
     "size": 27133
   },
+  "/assets/index-BmKTgs-x.js": {
+    "hash": "370cf68b2b429f0409b70887d5196872",
+    "size": 120182
+  },
   "/assets/index-D9CMAuBA.css": {
     "hash": "5cfd21d0ce1b1a26ffe37fbcf4cdc70e",
     "size": 83145
-  },
-  "/assets/index-DorXHx1C.js": {
-    "hash": "61149d5f2e40b702dce07638b7aa564c",
-    "size": 120179
   },
   "/assets/kb-black-BjIvGJFm.jpg": {
     "hash": "3cd4eec0152fc098e2d936f65086058e",
@@ -280,7 +280,7 @@
     "size": 39620
   },
   "/index.html": {
-    "hash": "cd753c8547a64184c9b65e60c4d777af",
+    "hash": "f0ce23cee401fac6ba691f0b56887f6f",
     "size": 2402
   },
   "/robots.txt": {
