@@ -103,9 +103,23 @@ function CatalogBootstrap() {
         error => ({ ok: false as const, error }),
       );
 
+      const loadAllProducts = async () => {
+        const firstPage = await requestJson<{ data?: any[]; last_page?: number }>("/api/v1/products?per_page=60&page=1");
+        if (!Array.isArray(firstPage.data)) throw new Error("پاسخ فهرست محصولات ساختار معتبر ندارد.");
+        const lastPage = Math.max(1, Number(firstPage.last_page) || 1);
+        if (lastPage > 100) throw new Error("تعداد صفحات محصولات از حد بارگذاری یک‌جای فروشگاه بیشتر است؛ صفحه‌بندی کاتالوگ باید فعال شود.");
+        if (lastPage === 1) return firstPage;
+        const remainingPages = await Promise.all(
+          Array.from({ length: lastPage - 1 }, (_, index) =>
+            requestJson<{ data?: any[] }>("/api/v1/products?per_page=60&page=" + (index + 2))
+          )
+        );
+        return { ...firstPage, data: [...firstPage.data, ...remainingPages.flatMap(page => Array.isArray(page.data) ? page.data : [])] };
+      };
+
       const [categoryResult, productResult] = await Promise.allSettled([
         requestJson<any[]>("/api/v1/categories"),
-        requestJson<{ data?: any[] }>("/api/v1/products?per_page=60"),
+        loadAllProducts(),
       ]);
 
       if (!active) return;
@@ -171,18 +185,25 @@ function CatalogBootstrap() {
         setRemoteCatalog(nextProducts, nextCategories);
       }
 
-      if (!categoryRows && !productPayload) {
-        const errors = [categoryResult, productResult]
-          .filter((result) => result.status === "rejected")
-          .map((result) => result.status === "rejected" ? String(result.reason?.message || result.reason) : "")
-          .filter(Boolean);
-        setLoadError(errors.join("؛ ") || "دریافت اطلاعات کاتالوگ از سرور ناموفق بود.");
+      const catalogErrors = [
+        categoryRows === null
+          ? "دریافت دسته‌بندی‌ها ناموفق بود: " + (categoryResult.status === "rejected" ? String(categoryResult.reason?.message || categoryResult.reason) : "پاسخ سرور معتبر نیست")
+          : "",
+        productPayload === null
+          ? "دریافت محصولات ناموفق بود: " + (productResult.status === "rejected" ? String(productResult.reason?.message || productResult.reason) : "پاسخ سرور معتبر نیست")
+          : "",
+      ].filter(Boolean);
+
+      if (catalogErrors.length) {
+        setLoadError(catalogErrors.join("؛ "));
         setStatus("error");
-        return;
+      } else {
+        // Catalog readiness is independent of optional storefront settings.
+        setLoadError("");
+        setStatus("ready");
       }
 
-      // Catalog readiness is independent of optional storefront settings.
-      setStatus("ready");
+      if (categoryRows === null && productPayload === null) return;
 
       const storefrontResult = await storefrontTask;
       if (!active || !storefrontResult.ok) return;
