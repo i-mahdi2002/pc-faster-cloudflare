@@ -81,16 +81,17 @@ function securityHeaders(headers) {
 
 async function fetchStatic(request, env) {
   const url = new URL(request.url);
-  let servedPath = url.pathname === "/" ? "/index.html" : url.pathname;
-  let upstream = await env.ASSETS.fetch(request);
-  const isClientRoute = !/\.[a-z0-9]+$/i.test(url.pathname);
+  const isClientRoute = url.pathname === "/" || !/\.[a-z0-9]+$/i.test(url.pathname);
+  const servedPath = isClientRoute ? "/index.html" : url.pathname;
 
-  // Vite is a client-routed SPA. Only extensionless paths may fall back to
-  // index.html; asset paths must keep their real 404 response.
-  if (upstream.status === 404 && isClientRoute) {
-    servedPath = "/index.html";
-    upstream = await env.ASSETS.fetch(new Request(new URL(servedPath, url), request));
-  }
+  // Explicitly map every extensionless navigation route to the SPA shell.
+  // Some Static Assets routing modes may return a 200 text/plain response for
+  // an unknown path, so relying only on a 404 fallback is not sufficient.
+  // Files with extensions (JS, CSS, images, fonts) retain their exact paths.
+  const assetRequest = isClientRoute
+    ? new Request(new URL(servedPath, url), request)
+    : request;
+  const upstream = await env.ASSETS.fetch(assetRequest);
 
   const headers = securityHeaders(upstream.headers);
   const expectedType = contentType(servedPath);
