@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { dataProvider, setRemoteCatalog, setRemoteHomepageSections, setRemoteStorefront, setRemoteContentPages } from "@/data";
 import type { Category, Product } from "@/data/types";
 import { RouterProvider, useRoute } from "@/lib/router";
@@ -14,8 +14,12 @@ import { CartPage, CheckoutPage } from "@/pages/CartPage";
 import { EditorialPage } from "@/pages/EditorialPage";
 import { ContentPage } from "@/pages/ContentPages";
 import { AccountPage } from "@/pages/AccountPage";
-import { AdminPage } from "@/admin/AdminPage";
-import { BootstrapPage } from "@/pages/BootstrapPage";
+const AdminPage = lazy(() => import("@/admin/AdminPage").then(module => ({ default: module.AdminPage })));
+const BootstrapPage = lazy(() => import("@/pages/BootstrapPage").then(module => ({ default: module.BootstrapPage })));
+
+function RoutePending() {
+  return <div dir="rtl" className="grid min-h-[50vh] place-items-center px-5 text-sm text-muted" role="status">در حال آماده‌سازی این بخش…</div>;
+}
 
 /** Set the document title; color mode is managed by ThemeProvider. */
 function useTheme() {
@@ -26,8 +30,8 @@ function useTheme() {
 
 function Routes() {
   const { path } = useRoute();
-  if (path === "/admin/setup") return <BootstrapPage />;
-  if (path === "/admin" || path.startsWith("/admin/")) return <AdminPage />;
+  if (path === "/admin/setup") return <Suspense fallback={<RoutePending />}><BootstrapPage /></Suspense>;
+  if (path === "/admin" || path.startsWith("/admin/")) return <Suspense fallback={<RoutePending />}><AdminPage /></Suspense>;
   if (path === "/") return <HomePage />;
   if (path.startsWith("/product/")) return <ProductPage />;
   if (path === "/cart") return <CartPage />;
@@ -56,7 +60,7 @@ function CatalogBootstrap() {
     let active = true;
     const controller = new AbortController();
     // Never leave the whole storefront behind an endless loading screen.
-    const timeout = window.setTimeout(() => controller.abort(), 12000);
+    const timeout = window.setTimeout(() => controller.abort(), 8000);
 
     setStatus("loading");
     setLoadError("");
@@ -155,13 +159,9 @@ function CatalogBootstrap() {
         setStatus("ready");
       } catch (error) {
         if (!active) return;
-        setRemoteCatalog([], []);
-        setRemoteHomepageSections([]);
-        setRemoteStorefront({}, []);
-        setRemoteContentPages([]);
         setLoadError(
           error instanceof Error && error.name === "AbortError"
-            ? "پاسخ سرور بیش از ۱۲ ثانیه طول کشید. اتصال API یا دیتابیس را بررسی کنید."
+            ? "پاسخ سرور بیش از ۸ ثانیه طول کشید. اتصال API یا دیتابیس را بررسی کنید."
             : error instanceof Error
               ? error.message
               : "ارتباط با سرور فروشگاه برقرار نشد."
@@ -182,29 +182,31 @@ function CatalogBootstrap() {
 
   if (isAdminRoute) return <RoutesWithShell />;
 
-  if (status === "loading") {
-    return <div dir="rtl" className="grid min-h-[50vh] place-items-center text-sm text-muted">در حال دریافت اطلاعات به‌روز فروشگاه…</div>;
-  }
+  if (isAdminRoute) return <RoutesWithShell />;
 
-  if (status === "error") {
-    return (
-      <div dir="rtl" className="mx-auto grid min-h-[50vh] max-w-xl place-items-center px-5 py-12 text-center">
-        <div className="w-full rounded-2xl border border-line bg-surface p-6 shadow-sm">
-          <h1 className="text-lg font-bold text-text">ارتباط با فروشگاه برقرار نشد</h1>
-          <p role="alert" className="mt-3 text-sm leading-7 text-muted">{loadError}</p>
-          <button
-            type="button"
-            onClick={() => setAttempt((value) => value + 1)}
-            className="mt-6 inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-6 text-sm font-semibold text-white transition hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-          >
+  // Keep the storefront shell interactive while public data refreshes. The
+  // previous full-screen loader hid all content behind three API responses.
+  return (
+    <>
+      <RoutesWithShell />
+      {status === "loading" && (
+        <div role="status" className="fixed bottom-3 right-3 z-[120] rounded-xl border border-line bg-surface/95 px-4 py-2 text-xs text-muted shadow-lg backdrop-blur">
+          در حال همگام‌سازی اطلاعات فروشگاه…
+        </div>
+      )}
+      {status === "error" && (
+        <div role="alert" className="fixed bottom-3 right-3 z-[120] flex max-w-[min(92vw,32rem)] items-center gap-3 rounded-xl border border-rose-300 bg-white px-4 py-3 text-xs text-rose-700 shadow-lg">
+          <span>{loadError}</span>
+          <button type="button" className="shrink-0 rounded-lg bg-rose-600 px-3 py-2 font-bold text-white" onClick={() => setAttempt(value => value + 1)}>
             تلاش مجدد
           </button>
         </div>
-      </div>
-    );
-  }
+      )}
+    </>
+  );
+}
 
-  return <RoutesWithShell />;
+
 }
 
 function RoutesWithShell() {
@@ -213,15 +215,28 @@ function RoutesWithShell() {
   return <div className="min-h-screen bg-bg font-sans text-text"><Header /><main><Routes /></main><Footer /><Panels /></div>;
 }
 
+function RouteProviders() {
+  const { path } = useRoute();
+  const isAdminRoute = path === "/admin" || path.startsWith("/admin/");
+
+  // Admin routes use their own administrator session and must not wait for
+  // customer authentication, wishlist synchronization, cart or account APIs.
+  if (isAdminRoute) return <CatalogBootstrap />;
+
+  return (
+    <AuthProvider>
+      <StoreProvider>
+        <CatalogBootstrap />
+      </StoreProvider>
+    </AuthProvider>
+  );
+}
+
 export default function App() {
   useTheme();
   return (
     <RouterProvider>
-      <AuthProvider>
-      <StoreProvider>
-        <CatalogBootstrap />
-      </StoreProvider>
-      </AuthProvider>
+      <RouteProviders />
     </RouterProvider>
   );
 }
