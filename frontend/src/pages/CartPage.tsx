@@ -1,6 +1,8 @@
-import { useMemo } from "react";
-import { Minus, Plus, Trash2, ShoppingBag, ArrowLeft, ShieldCheck } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Minus, Plus, Trash2, ShoppingBag, ArrowLeft, ShieldCheck, LoaderCircle } from "lucide-react";
 import { dataProvider, isCatalogApiConnected } from "@/data";
+import { useAuth } from "@/lib/auth";
+import { apiRequest } from "@/lib/api/client";
 import type { Product } from "@/data/types";
 import { useStore } from "@/lib/store";
 import { Link } from "@/lib/router";
@@ -45,8 +47,97 @@ export function CartPage() {
   </div>;
 }
 
+
 export function CheckoutPage() {
-  const { cart } = useStore();
-  const itemCount = Object.values(cart).reduce((sum, qty) => sum + qty, 0);
-  return <div className="cart-page min-h-[65vh] bg-paper text-ink"><Container className="py-16"><div className="mx-auto max-w-2xl rounded-3xl border border-amber-300 bg-white p-8 text-center"><ShieldCheck size={42} className="mx-auto text-amber-600"/><h1 className="mt-4 text-2xl font-black">ثبت سفارش هنوز فعال نیست</h1><p className="mt-3 text-sm leading-8 text-ink2">در بک‌اند فعلی API عمومی ایجاد سفارش، محاسبه ارسال، پرداخت و پیگیری سفارش وجود ندارد. به همین دلیل فرم سفارش نمایشی حذف شده و هیچ اطلاعاتی به‌عنوان سفارش واقعی ثبت نمی‌شود.</p><p className="mt-3 text-xs text-ink2">تعداد اقلام موجود در سبد محلی: {faNum(itemCount)}</p><Link to="/cart" className="mt-6 inline-flex rounded-xl commerce-cta px-6 py-3 font-bold text-white">بازگشت به سبد خرید</Link></div></Container></div>;
+  const { cart, removeFromCart } = useStore();
+  const { user, addresses, loading: authLoading } = useAuth();
+  const [addressId, setAddressId] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [order, setOrder] = useState<{ order_number: string; total_toman: number } | null>(null);
+
+  const items = useMemo(() => Object.entries(cart).map(([lineId, qty]) => {
+    const [id, variantId, warrantyId] = lineId.split("::");
+    const product = dataProvider.getProduct(id);
+    const variant = product?.variants?.find(v => v.id === variantId);
+    const warranty = product?.warranties?.find(w => w.id === warrantyId);
+    const unitPrice = product
+      ? Math.round((product.price + (variant?.priceDelta ?? 0) + (warranty?.priceDelta ?? 0)) * (1 - (product.discountPercent ?? 0) / 100))
+      : 0;
+    return { lineId, product, quantity: qty, variant, warranty, unitPrice };
+  }).filter((item): item is { lineId: string; product: Product; quantity: number; variant: NonNullable<Product["variants"]>[number] | undefined; warranty: NonNullable<Product["warranties"]>[number] | undefined; unitPrice: number } => !!item.product), [cart]);
+
+  useEffect(() => {
+    if (!addressId && addresses.length) {
+      setAddressId(addresses.find(address => address.isDefault)?.id || addresses[0].id);
+    }
+  }, [addresses, addressId]);
+
+  const demoItems = items.some(item => item.product.contentMode === "demo");
+  const eligible = isCatalogApiConnected() && items.length > 0 && !demoItems && items.every(item => item.product.availability === "in-stock");
+
+  const submitOrder = async () => {
+    if (!eligible || !user || !addressId || busy) return;
+    setBusy(true); setError("");
+    try {
+      const result = await apiRequest<{ order: { id: number; order_number: string; status: string; total_toman: number }; payment: { status: string; gateway: string; message: string } }>("/customer/orders", {
+        method: "POST",
+        body: JSON.stringify({
+          address_id: Number(addressId),
+          shipping_method: "manual",
+          items: items.map(item => ({
+            product_slug: item.product.slug,
+            quantity: item.quantity,
+            variant_id: item.variant && /^\d+$/.test(item.variant.id) ? Number(item.variant.id) : null,
+            warranty_code: item.warranty?.id || null,
+          })),
+        }),
+      });
+      setOrder({ order_number: result.order.order_number, total_toman: result.order.total_toman });
+      for (const item of items) removeFromCart(item.lineId);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "ثبت درخواست سفارش انجام نشد.");
+    } finally { setBusy(false); }
+  };
+
+  return <div className="cart-page min-h-[65vh] bg-paper text-ink">
+    <Container className="py-10">
+      <div className="mx-auto max-w-3xl">
+        {order ? <div className="rounded-3xl border border-emerald-200 bg-white p-8 text-center">
+          <ShieldCheck size={46} className="mx-auto text-emerald-600"/>
+          <h1 className="mt-4 text-2xl font-black">درخواست سفارش ثبت شد</h1>
+          <p className="mt-3 text-sm leading-7 text-ink2">شماره پیگیری: <b dir="ltr">{order.order_number}</b></p>
+          <p className="mt-2 text-sm leading-7 text-ink2">مبلغ موقت کالاها: <b>{faNum(order.total_toman)} تومان</b></p>
+          <div className="mt-5 rounded-xl bg-amber-50 p-4 text-sm leading-7 text-amber-900">درگاه پرداخت هنوز پیکربندی نشده است و هیچ مبلغی دریافت نشده. هزینه ارسال و پرداخت نهایی باید پس از راه‌اندازی درگاه و تأیید فروشگاه مشخص شود.</div>
+          <Link to="/account" className="mt-6 inline-flex rounded-xl commerce-cta px-6 py-3 font-bold text-white">مشاهده حساب و سفارش‌ها</Link>
+        </div> : <div className="rounded-3xl border border-paperline bg-white p-6 sm:p-8">
+          <p className="text-xs font-bold text-accent">PC FASTER / CHECKOUT</p>
+          <h1 className="mt-2 text-2xl font-black">تکمیل درخواست سفارش</h1>
+          <p className="mt-2 text-sm leading-7 text-ink2">قیمت و موجودی نهایی در سرور دوباره بررسی می‌شود. درگاه پرداخت فعلاً فعال نیست.</p>
+
+          {!isCatalogApiConnected() && <div className="mt-5 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm leading-7 text-amber-900">کاتالوگ از API دریافت نشده است؛ سفارش از اطلاعات محلی ثبت نمی‌شود.</div>}
+          {demoItems && <div className="mt-5 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm leading-7 text-amber-900">سبد شامل محصولات آزمایشی Preview است. این کالاها قابل خرید نیستند و برای تست رابط کاربری استفاده می‌شوند.</div>}
+          {!user && !authLoading && <div className="mt-5 rounded-xl border border-paperline bg-paper p-4"><p className="text-sm">برای ثبت درخواست سفارش ابتدا وارد حساب مشتری شوید.</p><Link to="/account" className="mt-3 inline-flex rounded-lg bg-accent px-4 py-2 text-sm font-bold text-white">ورود یا ثبت‌نام</Link></div>}
+          {user && addresses.length===0 && <div className="mt-5 rounded-xl border border-paperline bg-paper p-4"><p className="text-sm">برای سفارش ابتدا نشانی تحویل را ثبت کنید.</p><Link to="/account" className="mt-3 inline-flex rounded-lg bg-accent px-4 py-2 text-sm font-bold text-white">ثبت نشانی در حساب کاربری</Link></div>}
+          {user && addresses.length>0 && <div className="mt-6">
+            <label className="mb-2 block text-sm font-bold">نشانی تحویل</label>
+            <select value={addressId} onChange={event=>setAddressId(event.target.value)} className="w-full rounded-xl border border-paperline bg-white px-3 py-3 text-sm">
+              {addresses.map(address=><option key={address.id} value={address.id}>{address.title} — {address.province}، {address.city} — {address.receiver} {address.isDefault?"(پیش‌فرض)":""}</option>)}
+            </select>
+          </div>}
+          {items.length>0 && <div className="mt-6 rounded-xl border border-paperline bg-paper p-4">
+            <div className="flex items-center justify-between"><b className="text-sm">خلاصه کالاها</b><span className="text-xs text-ink2">{faNum(items.reduce((sum,item)=>sum+item.quantity,0))} عدد</span></div>
+            {items.map(item=><div key={item.lineId} className="mt-3 flex items-start justify-between gap-3 text-xs"><span className="leading-6">{item.product.name} × {faNum(item.quantity)}</span><b className="shrink-0">{faNum(item.unitPrice*item.quantity)} تومان</b></div>)}
+            <div className="mt-4 border-t border-paperline pt-3 text-xs leading-6 text-ink2">هزینه ارسال پس از بررسی نشانی و روش ارسال توسط فروشگاه تعیین می‌شود. فعلاً هیچ هزینه‌ای دریافت نمی‌شود.</div>
+          </div>}
+          {error && <div role="alert" className="mt-5 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}
+          <button type="button" disabled={!eligible||!user||!addressId||busy||authLoading} onClick={()=>void submitOrder()} className="mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-xl commerce-cta font-extrabold text-white disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600">
+            {busy?<LoaderCircle className="animate-spin" size={17}/>:<ShieldCheck size={17}/>} ثبت درخواست سفارش (بدون پرداخت)
+          </button>
+          <p className="mt-3 text-center text-[11px] leading-6 text-ink2">ثبت سفارش فقط با کاتالوگ تأییدشده امکان‌پذیر است. کالاهای آزمایشی و ناموجود در سرور مسدود می‌شوند.</p>
+          <Link to="/cart" className="mt-5 block text-center text-sm font-bold text-accent">بازگشت به سبد خرید</Link>
+        </div>}
+      </div>
+    </Container>
+  </div>;
 }
