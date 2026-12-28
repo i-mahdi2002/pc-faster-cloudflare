@@ -1,0 +1,107 @@
+_slug,"+
+    "(SELECT COALESCE(SUM(i.quantity-i.reserved_quantity),0) FROM inventories i WHERE i.product_id=p.id) AS stock_quantity,"+
+    "(SELECT json_group_array(json_object('id',x.id,'path',x.path,'alt',x.alt,'position',x.position,'is_primary',x.is_primary)) FROM (SELECT * FROM product_images WHERE product_id=p.id ORDER BY is_primary DESC,position LIMIT 6) x) AS images_json,"+
+    "(SELECT json_group_array(json_object('id',v.id,'sku',v.sku,'name',v.name,'attributes',json(v.attributes_json),'price_delta_toman',v.price_delta_toman,'is_active',v.is_active)) FROM product_variants v WHERE v.product_id=p.id AND v.is_active=1) AS variants_json "+
+    "FROM products p JOIN categories c ON c.id=p.category_id LEFT JOIN brands b ON b.id=p.brand_id WHERE "+condition+" ORDER BY "+sort+" LIMIT ? OFFSET ?"
+  ).bind(...values,perPage,offset).all();
+  return { data:(result.results||[]).map(normalizeProduct), current_page:page, last_page:Math.max(1,Math.ceil(total/perPage)), per_page:perPage, total, from:total?offset+1:null, to:total?Math.min(offset+perPage,total):null };
+}
+
+async function audit(env, userId, action, type, id, request, before = null, after = null) {
+  await env.DB.prepare("INSERT INTO audit_logs(user_id,action,subject_type,subject_id,before_json,after_json,ip_address,user_agent) VALUES(?,?,?,?,?,?,?,?)")
+    .bind(userId,action,type,id,before?JSON.stringify(before):null,after?JSON.stringify(after):null,request.headers.get("CF-Connecting-IP"),request.headers.get("User-Agent")).run();
+}
+
+async function adminCategory(request, env, id, method) {
+  const gate = await requirePermission(request, env, "categories.manage");
+  if (gate.error) return gate.error;
+  if (method === "GET") return json(await categoryTree(env,true));
+  if (method === "POST" || method === "PUT") {
+    const data = await bodyJson(request);
+    const name = String(data.name || "").trim();
+    const slug = String(data.slug || "").trim();
+    if (!name || !/^[A-Za-z0-9_-]{1,180}$/.test(slug)) return json({message:"نام و شناسه دسته‌بندی معتبر الزامی است."},422);
+    const fields = [data.parent_id || null,name,slug,data.description || null,data.image_path || null,data.icon || null,Number(data.position||0),data.is_active===false?0:1,data.show_in_menu===false?0:1,data.meta_title||null,data.meta_description||null];
+    if (method === "POST") {
+      const result = await env.DB.prepare("INSERT INTO categories(parent_id,name,slug,description,image_path,icon,position,is_active,show_in_menu,meta_title,meta_description) VALUES(?,?,?,?,?,?,?,?,?,?,?)").bind(...fields).run();
+      await audit(env,gate.user.id,"category.created","category",result.meta.last_row_id,request,null,data);
+      return json({id:result.meta.last_row_id,parent_id:fields[0],name,slug,description:fields[3],image_path:fields[4],icon:fields[5],position:fields[6],is_active:!!fields[7],show_in_menu:!!fields[8],meta_title:fields[9],meta_description:fields[10],children:[]},201);
+    }
+    const before = await env.DB.prepare("SELECT * FROM categories WHERE id=?").bind(id).first();
+    if (!before) return json({message:"دسته‌بندی پیدا نشد."},404);
+    await env.DB.prepare("UPDATE categories SET parent_id=?,name=?,slug=?,description=?,image_path=?,icon=?,position=?,is_active=?,show_in_menu=?,meta_title=?,meta_description=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(...fields,id).run();
+    await audit(env,gate.user.id,"category.updated","category",id,request,before,data);
+    return json({id,...data,children:[]});
+  }
+  if (method === "DELETE") {
+    const uses = await env.DB.prepare("SELECT (SELECT COUNT(*) FROM products WHERE category_id=?) AS products,(SELECT COUNT(*) FROM categories WHERE parent_id=?) AS children").bind(id,id).first();
+    if (Number(uses?.products||0)+Number(uses?.children||0)>0) return json({message:"این دسته‌بندی دارای محصول یا زیردسته است و قابل حذف نیست."},409);
+    const before = await env.DB.prepare("SELECT * FROM categories WHERE id=?").bind(id).first();
+    if (!before) return json({message:"دسته‌بندی پیدا نشد."},404);
+    await env.DB.prepare("DELETE FROM categories WHERE id=?").bind(id).run();
+    await audit(env,gate.user.id,"category.deleted","category",id,request,before,null);
+    return new Response(null,{status:204});
+  }
+  return json({message:"روش درخواست پشتیبانی نمی‌شود."},405);
+}
+
+async function adminProducts(request, env, id, method, url) {
+  const gate = await requirePermission(request, env, "products.manage");
+  if (gate.error) return gate.error;
+  if (method === "GET" && !id) {
+    const page = Math.max(1,Number(url.searchParams.get("page")||1));
+    const perPage = Math.min(100,Math.max(1,Number(url.searchParams.get("per_page")||20)));
+    const q = (url.searchParams.get("q")||"").trim();
+    const where = ["p.deleted_at IS NULL"];
+    const values = [];
+    if(q){where.push("(p.name LIKE ? OR p.sku LIKE ? OR p.model LIKE ?)");values.push("%"+q+"%","%"+q+"%","%"+q+"%");}
+    const condition = where.join(" AND ");
+    const count = await env.DB.prepare("SELECT COUNT(*) AS total FROM products p WHERE "+condition).bind(...values).first();
+    const total = Number(count?.total||0), offset=(page-1)*perPage;
+    const rows = await env.DB.prepare(
+      "SELECT p.*,c.name AS category_name,c.slug AS category_slug,b.name AS brand_name,b.slug AS brand_slug,"+
+      "(SELECT json_group_array(json_object('id',x.id,'path',x.path,'alt',x.alt,'position',x.position,'is_primary',x.is_primary)) FROM (SELECT * FROM product_images WHERE product_id=p.id ORDER BY position) x) AS images_json,"+
+      "(SELECT json_group_array(json_object('id',v.id,'sku',v.sku,'name',v.name,'attributes',json(v.attributes_json),'price_delta_toman',v.price_delta_toman,'is_active',v.is_active)) FROM product_variants v WHERE v.product_id=p.id) AS variants_json "+
+      "FROM products p LEFT JOIN categories c ON c.id=p.category_id LEFT JOIN brands b ON b.id=p.brand_id WHERE "+condition+" ORDER BY p.updated_at DESC LIMIT ? OFFSET ?"
+    ).bind(...values,perPage,offset).all();
+    const data=(rows.results||[]).map(row=>({...normalizeProduct(row),is_featured:toBool(row.is_featured)}));
+    return json({data,current_page:page,last_page:Math.max(1,Math.ceil(total/perPage)),per_page:perPage,total,from:total?offset+1:null,to:total?Math.min(total,offset+perPage):null});
+  }
+  if(method==="POST" || method==="PUT"){
+    const d=await bodyJson(request);
+    const name=String(d.name||"").trim(), slug=String(d.slug||"").trim(), sku=String(d.sku||"").trim();
+    const categoryId=Number(d.category_id), price=Number(d.price_toman);
+    if(!name||!slug||!sku||!Number.isSafeInteger(categoryId)||categoryId<1||!Number.isSafeInteger(price)||price<0) return json({message:"نام، slug، SKU، دسته و قیمت معتبر الزامی است."},422);
+    const category=await env.DB.prepare("SELECT id FROM categories WHERE id=?").bind(categoryId).first();
+    if(!category) return json({message:"دسته‌بندی انتخاب‌شده وجود ندارد."},422);
+    const fields=[categoryId,d.brand_id?Number(d.brand_id):null,name,slug,sku,d.model||null,d.short_description||null,d.description||null,price,d.compare_at_price_toman==null||d.compare_at_price_toman===""?null:Number(d.compare_at_price_toman),["draft","active","archived"].includes(d.status)?d.status:"draft",d.is_featured?1:0];
+    if(method==="POST"){
+      const result=await env.DB.prepare("INSERT INTO products(category_id,brand_id,name,slug,sku,model,short_description,description,price_toman,compare_at_price_toman,status,is_featured) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)").bind(...fields).run();
+      await audit(env,gate.user.id,"product.created","product",result.meta.last_row_id,request,null,d);
+      return json({id:result.meta.last_row_id,category_id:categoryId,brand_id:fields[1],name,slug,sku,model:fields[5],short_description:fields[6],description:fields[7],price_toman:price,compare_at_price_toman:fields[9],status:fields[10],is_featured:!!fields[11],category:null,images:[],variants:[]},201);
+    }
+    const before=await env.DB.prepare("SELECT * FROM products WHERE id=? AND deleted_at IS NULL").bind(id).first();
+    if(!before) return json({message:"محصول پیدا نشد."},404);
+    await env.DB.prepare("UPDATE products SET category_id=?,brand_id=?,name=?,slug=?,sku=?,model=?,short_description=?,description=?,price_toman=?,compare_at_price_toman=?,status=?,is_featured=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(...fields,id).run();
+    await audit(env,gate.user.id,"product.updated","product",id,request,before,d);
+    return json({id,...d,category:null,images:[],variants:[]});
+  }
+  if(method==="DELETE" && id){
+    const before=await env.DB.prepare("SELECT * FROM products WHERE id=? AND deleted_at IS NULL").bind(id).first();
+    if(!before)return json({message:"محصول پیدا نشد."},404);
+    await env.DB.prepare("UPDATE products SET status='archived',deleted_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(id).run();
+    await audit(env,gate.user.id,"product.archived","product",id,request,before,{status:"archived"});
+    return new Response(null,{status:204});
+  }
+  return json({message:"روش درخواست پشتیبانی نمی‌شود."},405);
+}
+
+async function preferences(request, env, method, scope) {
+  const user = await currentUser(request, env);
+  if (!user) return json({message:"برای ادامه وارد حساب مدیریتی شوید."},401);
+  if (!user.roles.some(role => ["super-admin","catalog-manager","order-manager","inventory-manager","content-manager"].includes(role.slug))) return json({message:"این مسیر فقط برای حساب‌های مدیریتی در دسترس است."},403);
+  if (scope === "global" && !await can(user,"settings.manage_global",env)) return json({message:"مجوز تغییر تنظیمات سراسری را ندارید."},403);
+  if (method === "GET") {
+    const [globalRow,personalRow] = await Promise.all([
+      env.DB.prepare("SELECT value_json FROM store_settings WHERE key='admin_preferences_global'").first(),
+      env.DB.prepare("SELECT preferences_json FROM admin_preferences

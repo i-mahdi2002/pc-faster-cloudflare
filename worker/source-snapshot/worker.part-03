@@ -1,0 +1,130 @@
+..values, isDefault).run();
+    const address = await env.DB.prepare("SELECT id,title,receiver,phone,province,city,detail,postal_code,is_default FROM customer_addresses WHERE id=? AND user_id=?").bind(result.meta.last_row_id,user.id).first();
+    return json({ address }, 201);
+  }
+
+  const addressMatch = path.match(/^\/customer\/addresses\/(\d+)(?:\/(default))?$/);
+  if (addressMatch) {
+    const id = Number(addressMatch[1]);
+    const address = await env.DB.prepare("SELECT * FROM customer_addresses WHERE id=? AND user_id=?").bind(id,user.id).first();
+    if (!address) return json({ message: "نشانی پیدا نشد." }, 404);
+    if (addressMatch[2] && (method === "POST" || method === "PUT")) {
+      if (!await csrf(request,env)) return json({ message: "درخواست از نظر CSRF معتبر نیست." }, 419);
+      await env.DB.batch([
+        env.DB.prepare("UPDATE customer_addresses SET is_default=0 WHERE user_id=?").bind(user.id),
+        env.DB.prepare("UPDATE customer_addresses SET is_default=1,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND user_id=?").bind(id,user.id)
+      ]);
+      return json({ success: true });
+    }
+    if (method === "PUT") {
+      if (!await csrf(request,env)) return json({ message: "درخواست از نظر CSRF معتبر نیست." }, 419);
+      const d = await bodyJson(request), keys = ["title","receiver","phone","province","city","detail","postal_code"];
+      const values = keys.map(k => String(d[k] ?? address[k]).trim());
+      if (values.some(v => !v)) return json({ message: "اطلاعات نشانی کامل نیست." }, 422);
+      await env.DB.prepare("UPDATE customer_addresses SET title=?,receiver=?,phone=?,province=?,city=?,detail=?,postal_code=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND user_id=?").bind(...values,id,user.id).run();
+      return json({ success: true });
+    }
+    if (method === "DELETE") {
+      if (!await csrf(request,env)) return json({ message: "درخواست از نظر CSRF معتبر نیست." }, 419);
+      await env.DB.batch([
+        env.DB.prepare("DELETE FROM customer_addresses WHERE id=? AND user_id=?").bind(id,user.id),
+        env.DB.prepare("UPDATE customer_addresses SET is_default=1 WHERE id=(SELECT id FROM customer_addresses WHERE user_id=? ORDER BY id DESC LIMIT 1) AND NOT EXISTS(SELECT 1 FROM customer_addresses WHERE user_id=? AND is_default=1)").bind(user.id,user.id)
+      ]);
+      return new Response(null,{status:204});
+    }
+  }
+
+  if (path === "/customer/notifications" && method === "GET") {
+    const rows = await env.DB.prepare("SELECT id,title,body,kind,read_at,created_at FROM notifications WHERE user_id=? ORDER BY created_at DESC LIMIT 100").bind(user.id).all();
+    return json({ data: (rows.results || []).map(x => ({ ...x, unread: !x.read_at })) });
+  }
+  if (path === "/customer/notifications/read-all" && method === "POST") {
+    if (!await csrf(request,env)) return json({ message: "درخواست از نظر CSRF معتبر نیست." }, 419);
+    await env.DB.prepare("UPDATE notifications SET read_at=? WHERE user_id=? AND read_at IS NULL").bind(new Date().toISOString(),user.id).run();
+    return json({ success: true });
+  }
+  const noticeMatch = path.match(/^\/customer\/notifications\/(\d+)\/read$/);
+  if (noticeMatch && method === "POST") {
+    if (!await csrf(request,env)) return json({ message: "درخواست از نظر CSRF معتبر نیست." }, 419);
+    const result = await env.DB.prepare("UPDATE notifications SET read_at=? WHERE id=? AND user_id=?").bind(new Date().toISOString(),Number(noticeMatch[1]),user.id).run();
+    return json({ success: Number(result.meta.changes || 0) > 0 });
+  }
+
+  if (path === "/customer/wishlist" && method === "GET") {
+    const rows = await env.DB.prepare("SELECT p.id,p.slug,p.name,p.price_toman,p.compare_at_price_toman,b.name AS brand_name,(SELECT path FROM product_images i WHERE i.product_id=p.id ORDER BY is_primary DESC,position LIMIT 1) AS image_path FROM wishlist_items w JOIN products p ON p.id=w.product_id LEFT JOIN brands b ON b.id=p.brand_id WHERE w.user_id=? AND p.status='active' AND p.deleted_at IS NULL ORDER BY w.created_at DESC").bind(user.id).all();
+    return json({ data: rows.results || [] });
+  }
+  if (path === "/customer/wishlist" && method === "POST") {
+    if (!await csrf(request,env)) return json({ message: "درخواست از نظر CSRF معتبر نیست." }, 419);
+    const d = await bodyJson(request), slug = String(d.product_slug || "").trim();
+    const p = await env.DB.prepare("SELECT id FROM products WHERE slug=? AND status='active' AND deleted_at IS NULL AND is_demo=0").bind(slug).first();
+    if (!p) return json({ message: "محصول معتبر پیدا نشد." }, 404);
+    await env.DB.prepare("INSERT OR IGNORE INTO wishlist_items(user_id,product_id) VALUES(?,?)").bind(user.id,p.id).run();
+    return json({ success: true }, 201);
+  }
+  const wishlistMatch = path.match(/^\/customer\/wishlist\/(\d+)$/);
+  if (wishlistMatch && method === "DELETE") {
+    if (!await csrf(request,env)) return json({ message: "درخواست از نظر CSRF معتبر نیست." }, 419);
+    await env.DB.prepare("DELETE FROM wishlist_items WHERE user_id=? AND product_id=?").bind(user.id,Number(wishlistMatch[1])).run();
+    return new Response(null,{status:204});
+  }
+
+  if (path === "/customer/orders" && method === "GET") {
+    const page = Math.max(1,Number(url.searchParams.get("page") || 1));
+    const perPage = Math.min(50,Math.max(1,Number(url.searchParams.get("per_page") || 10)));
+    const offset = (page - 1) * perPage;
+    const count = await env.DB.prepare("SELECT COUNT(*) AS total FROM orders WHERE user_id=?").bind(user.id).first();
+    const rows = await env.DB.prepare("SELECT id,order_number,status,subtotal_toman,discount_toman,shipping_toman,total_toman,created_at FROM orders WHERE user_id=? ORDER BY created_at DESC LIMIT ? OFFSET ?").bind(user.id,perPage,offset).all();
+    const total = Number(count?.total || 0);
+    return json({ data: rows.results || [], current_page: page, last_page: Math.max(1,Math.ceil(total/perPage)), per_page: perPage, total, from: total ? offset+1 : null, to: total ? Math.min(offset+perPage,total) : null });
+  }
+  const orderMatch = path.match(/^\/customer\/orders\/(\d+)$/);
+  if (orderMatch && method === "GET") {
+    const id = Number(orderMatch[1]);
+    const order = await env.DB.prepare("SELECT * FROM orders WHERE id=? AND user_id=?").bind(id,user.id).first();
+    if (!order) return json({ message: "سفارش پیدا نشد." }, 404);
+    const [items,history,payments] = await Promise.all([
+      env.DB.prepare("SELECT * FROM order_items WHERE order_id=? ORDER BY id").bind(id).all(),
+      env.DB.prepare("SELECT from_status,to_status,note,created_at FROM order_status_history WHERE order_id=? ORDER BY id").bind(id).all(),
+      env.DB.prepare("SELECT id,gateway,transaction_id,status,amount_toman,created_at FROM payments WHERE order_id=? ORDER BY id DESC").bind(id).all()
+    ]);
+    return json({ order, items: items.results || [], history: history.results || [], payments: payments.results || [] });
+  }
+
+  if (path === "/customer/orders" && method === "POST") {
+    if (!await csrf(request,env)) return json({ message: "درخواست از نظر CSRF معتبر نیست." }, 419);
+    const d = await bodyJson(request);
+    if (!Array.isArray(d.items) || !d.items.length || d.items.length > 30) return json({ message: "سبد خرید معتبر نیست." }, 422);
+    const address = await env.DB.prepare("SELECT * FROM customer_addresses WHERE id=? AND user_id=?").bind(Number(d.address_id),user.id).first();
+    if (!address) return json({ message: "ابتدا یک نشانی معتبر انتخاب کنید." }, 422);
+
+    const prepared = [];
+    let subtotal = 0;
+    for (const line of d.items) {
+      const slug = String(line.product_slug || line.slug || "").trim();
+      const quantity = Number(line.quantity);
+      if (!slug || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 20) return json({ message: "تعداد یا شناسه محصول معتبر نیست." }, 422);
+      const product = await env.DB.prepare("SELECT id,name,slug,sku,price_toman,is_demo FROM products WHERE slug=? AND status='active' AND deleted_at IS NULL").bind(slug).first();
+      if (!product || Number(product.is_demo || 0) === 1) return json({ message: "یکی از کالاهای سبد برای فروش واقعی فعال نیست." }, 409);
+      const variantId = line.variant_id ? Number(line.variant_id) : null;
+      let variant = null, variantDelta = 0;
+      if (variantId) {
+        variant = await env.DB.prepare("SELECT id,sku,name,price_delta_toman FROM product_variants WHERE id=? AND product_id=? AND is_active=1").bind(variantId,product.id).first();
+        if (!variant) return json({ message: "تنوع انتخاب‌شده معتبر نیست." }, 409);
+        variantDelta = Number(variant.price_delta_toman || 0);
+      }
+      const warrantyCode = line.warranty_code ? String(line.warranty_code) : null;
+      let warranty = null, warrantyDelta = 0;
+      if (warrantyCode) {
+        warranty = await env.DB.prepare("SELECT code,label,months,price_delta_toman FROM product_warranties WHERE code=? AND product_id=? AND is_active=1").bind(warrantyCode,product.id).first();
+        if (!warranty) return json({ message: "گارانتی انتخاب‌شده معتبر نیست." }, 409);
+        warrantyDelta = Number(warranty.price_delta_toman || 0);
+      }
+      const inventory = variantId
+        ? await env.DB.prepare("SELECT id,quantity,reserved_quantity FROM inventories WHERE product_id=? AND variant_id=? ORDER BY id LIMIT 1").bind(product.id,variantId).first()
+        : await env.DB.prepare("SELECT id,quantity,reserved_quantity FROM inventories WHERE product_id=? AND variant_id IS NULL ORDER BY id LIMIT 1").bind(product.id).first();
+      if (!inventory || Number(inventory.quantity) - Number(inventory.reserved_quantity) < quantity) return json({ message: "موجودی کافی برای یکی از کالاها وجود ندارد." }, 409);
+      const unitPrice = Number(product.price_toman) + variantDelta + warrantyDelta;
+      if (!Number.isSafeInteger(unitPrice) || unitPrice < 0) return json({ message: "قیمت کالا معتبر نیست." }, 409);
+      subtotal += unitPrice * quantity;
+      if (!

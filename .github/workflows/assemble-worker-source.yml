@@ -1,0 +1,36 @@
+name: Assemble deployed Worker source
+
+on:
+  push:
+    branches: [cloudflare-development]
+    paths:
+      - "worker/source-snapshot/worker.part-*"
+
+permissions:
+  contents: write
+
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cloudflare-development
+          fetch-depth: 0
+
+      - name: Assemble exact deployed Worker source
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat worker/source-snapshot/worker.part-* > worker/src/index.js
+          test -s worker/src/index.js
+          git diff --check -- worker/src/index.js
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add worker/src/index.js
+          if git diff --cached --quiet; then
+            echo "Worker source is already up to date."
+          else
+            git commit -m "chore: assemble exact deployed Worker source"
+            git push origin HEAD:cloudflare-development
+          fi

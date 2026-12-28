@@ -1,0 +1,112 @@
+Number.isSafeInteger(subtotal)) return json({ message: "جمع سبد از محدوده مجاز خارج است." }, 422);
+      prepared.push({ product, variant, warranty, inventory, quantity, unitPrice });
+    }
+
+    let discount = 0, coupon = null;
+    if (d.coupon_code) {
+      coupon = await env.DB.prepare("SELECT * FROM coupons WHERE code=? COLLATE NOCASE AND is_active=1 AND (starts_at IS NULL OR starts_at<=?) AND (ends_at IS NULL OR ends_at>=?) AND (usage_limit IS NULL OR used_count<usage_limit)").bind(String(d.coupon_code).trim(),new Date().toISOString(),new Date().toISOString()).first();
+      if (!coupon || subtotal < Number(coupon.minimum_order_toman)) return json({ message: "کد تخفیف معتبر نیست یا شرایط آن تکمیل نشده است." }, 422);
+      discount = coupon.type === "percent" ? Math.floor(subtotal * Math.min(100,Number(coupon.value)) / 100) : Math.min(subtotal,Number(coupon.value));
+    }
+    const shipping = await env.DB.prepare("SELECT code,name,price_toman FROM shipping_methods WHERE code=? AND is_active=1").bind(String(d.shipping_method || "standard")).first();
+    const shippingCost = Number(shipping?.price_toman || 0);
+    const total = subtotal - discount + shippingCost;
+    if (!Number.isSafeInteger(total) || total < 0) return json({ message: "مبلغ سفارش معتبر نیست." }, 422);
+
+    const orderNumber = "PCF-" + new Date().toISOString().replace(/[-:TZ.]/g,"").slice(0,14) + "-" + randomToken(3).toUpperCase();
+    const createOrder = await env.DB.prepare("INSERT INTO orders(order_number,user_id,customer_name,customer_phone,email,status,subtotal_toman,discount_toman,shipping_toman,total_toman,shipping_snapshot_json,note) VALUES(?,?,?,?,?,'awaiting_payment',?,?,?,?,?,?)")
+      .bind(orderNumber,user.id,address.receiver,address.phone,user.email,subtotal,discount,shippingCost,total,JSON.stringify({address,shipping_method:shipping || null}),String(d.note || "").slice(0,1000)).run();
+    const orderId = Number(createOrder.meta.last_row_id);
+    const statements = [];
+    for (const item of prepared) {
+      statements.push(env.DB.prepare("INSERT INTO order_items(order_id,product_id,variant_id,product_name,sku,quantity,unit_price_toman,line_total_toman,product_snapshot_json) VALUES(?,?,?,?,?,?,?,?,?)")
+        .bind(orderId,item.product.id,item.variant?.id || null,item.product.name,item.variant?.sku || item.product.sku,item.quantity,item.unitPrice,item.unitPrice*item.quantity,JSON.stringify({slug:item.product.slug,variant:item.variant,warranty:item.warranty})));
+      // The inventory CHECK constraint makes a racing over-reservation fail the D1 batch atomically.
+      statements.push(env.DB.prepare("UPDATE inventories SET reserved_quantity=reserved_quantity+?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(item.quantity,item.inventory.id));
+      statements.push(env.DB.prepare("INSERT INTO stock_movements(inventory_id,user_id,movement_type,quantity,reference_type,reference_id,note) VALUES(?,?,'reserve',?,'order',?,?)").bind(item.inventory.id,user.id,item.quantity,orderId,"Order reservation "+orderNumber));
+    }
+    statements.push(env.DB.prepare("INSERT INTO payments(order_id,gateway,transaction_id,status,amount_toman,gateway_payload_json) VALUES(?,'not-configured',NULL,'pending',?,?)").bind(orderId,total,JSON.stringify({reason:"Payment gateway is not configured"})));
+    statements.push(env.DB.prepare("INSERT INTO order_status_history(order_id,user_id,from_status,to_status,note) VALUES(?,?,NULL,'awaiting_payment','Order created; awaiting payment gateway configuration')").bind(orderId,user.id));
+    if (coupon) statements.push(env.DB.prepare("UPDATE coupons SET used_count=used_count+1 WHERE id=? AND (usage_limit IS NULL OR used_count<usage_limit)").bind(coupon.id));
+    try {
+      await env.DB.batch(statements);
+    } catch (error) {
+      console.warn("Order transaction rejected", String(error));
+      // The order header was inserted before the atomic reservation batch; remove it if the batch rolls back.
+      await env.DB.prepare("DELETE FROM orders WHERE id=? AND user_id=?").bind(orderId,user.id).run();
+      return json({ message: "موجودی کالا در همین لحظه تغییر کرده است. سبد خرید را تازه‌سازی کنید." }, 409);
+    }
+    await env.DB.prepare("INSERT INTO notifications(user_id,title,body,kind) VALUES(?,?,?,'order')").bind(user.id,"سفارش شما ثبت شد","سفارش "+orderNumber+" ثبت شده و در انتظار پیکربندی درگاه پرداخت است.").run();
+    return json({ order:{id:orderId,order_number:orderNumber,status:"awaiting_payment",subtotal_toman:subtotal,discount_toman:discount,shipping_toman:shippingCost,total_toman:total}, payment:{status:"pending",gateway:"not-configured",message:"درگاه پرداخت هنوز پیکربندی نشده است؛ هیچ پرداختی انجام نشده."} },201);
+  }
+
+  return null;
+}
+
+
+async function adminExtraRoutes(request, env, path, url) {
+  const method=request.method;
+  const gateFor=permission=>requirePermission(request,env,permission);
+  const requireCsrf=async()=>await csrf(request,env);
+  let gate,match,body;
+
+  if (path === "/admin/brands" || /^\/admin\/brands\/\d+$/.test(path)) {
+    gate=await gateFor("brands.manage"); if(gate.error)return gate.error;
+    const id=Number((path.match(/\/(\d+)$/)||[])[1]||0);
+    if(method==="GET"&&!id){
+      const q=String(url.searchParams.get("q")||"").trim();
+      const rows=await env.DB.prepare("SELECT id,name,slug,logo_path,is_active,created_at FROM brands WHERE (?='' OR name LIKE ? OR slug LIKE ?) ORDER BY name LIMIT 200").bind(q,q?"%"+q+"%":"",q?"%"+q+"%":"").all();
+      return json({data:rows.results||[]});
+    }
+    if(method==="POST"||method==="PUT"){
+      if(!await requireCsrf())return json({message:"درخواست از نظر CSRF معتبر نیست."},419);
+      body=await bodyJson(request);const name=String(body.name||"").trim(),slug=String(body.slug||"").trim();
+      if(name.length<2||!/^[a-z0-9_-]{2,160}$/i.test(slug))return json({message:"نام و شناسه برند معتبر الزامی است."},422);
+      const values=[name,slug,body.logo_path||null,body.is_active===false?0:1];
+      if(method==="POST"){
+        const r=await env.DB.prepare("INSERT INTO brands(name,slug,logo_path,is_active) VALUES(?,?,?,?)").bind(...values).run();
+        await audit(env,gate.user.id,"brand.created","brand",r.meta.last_row_id,request,null,body);
+        return json({id:r.meta.last_row_id,name,slug,logo_path:values[2],is_active:values[3]},201);
+      }
+      const before=await env.DB.prepare("SELECT * FROM brands WHERE id=?").bind(id).first();if(!before)return json({message:"برند پیدا نشد."},404);
+      await env.DB.prepare("UPDATE brands SET name=?,slug=?,logo_path=?,is_active=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(...values,id).run();
+      await audit(env,gate.user.id,"brand.updated","brand",id,request,before,body);
+      return json({id,...body});
+    }
+    if(method==="DELETE"&&id){
+      const used=await env.DB.prepare("SELECT COUNT(*) AS total FROM products WHERE brand_id=?").bind(id).first();
+      if(Number(used?.total||0)>0)return json({message:"این برند به محصول متصل است و قابل حذف نیست."},409);
+      const before=await env.DB.prepare("SELECT * FROM brands WHERE id=?").bind(id).first();if(!before)return json({message:"برند پیدا نشد."},404);
+      await env.DB.prepare("DELETE FROM brands WHERE id=?").bind(id).run();
+      await audit(env,gate.user.id,"brand.deleted","brand",id,request,before,null);
+      return new Response(null,{status:204});
+    }
+  }
+
+  if(path==="/admin/orders"||/^\/admin\/orders\/\d+(?:\/status)?$/.test(path)){
+    gate=await gateFor("orders.manage");if(gate.error)return gate.error;
+    match=path.match(/^\/admin\/orders\/(\d+)(?:\/(status))?$/);const id=Number(match?.[1]||0);
+    if(method==="GET"&&!id){
+      const page=Math.max(1,Number(url.searchParams.get("page")||1)),per=Math.min(100,Math.max(1,Number(url.searchParams.get("per_page")||20))),offset=(page-1)*per;
+      const status=String(url.searchParams.get("status")||""),q=String(url.searchParams.get("q")||"").trim();
+      const clauses=[],params=[];if(status){clauses.push("status=?");params.push(status);}if(q){clauses.push("(order_number LIKE ? OR customer_name LIKE ? OR customer_phone LIKE ?)");params.push("%"+q+"%","%"+q+"%","%"+q+"%");}
+      const where=clauses.length?"WHERE "+clauses.join(" AND "):"";
+      const count=await env.DB.prepare("SELECT COUNT(*) AS total FROM orders "+where).bind(...params).first();
+      const rows=await env.DB.prepare("SELECT id,order_number,user_id,customer_name,customer_phone,status,subtotal_toman,discount_toman,shipping_toman,total_toman,created_at FROM orders "+where+" ORDER BY created_at DESC LIMIT ? OFFSET ?").bind(...params,per,offset).all();
+      const total=Number(count?.total||0);return json({data:rows.results||[],current_page:page,last_page:Math.max(1,Math.ceil(total/per)),per_page:per,total,from:total?offset+1:null,to:total?Math.min(offset+per,total):null});
+    }
+    if(id&&method==="GET"){
+      const order=await env.DB.prepare("SELECT * FROM orders WHERE id=?").bind(id).first();if(!order)return json({message:"سفارش پیدا نشد."},404);
+      const [items,history,payments]=await Promise.all([
+        env.DB.prepare("SELECT * FROM order_items WHERE order_id=? ORDER BY id").bind(id).all(),
+        env.DB.prepare("SELECT * FROM order_status_history WHERE order_id=? ORDER BY id").bind(id).all(),
+        env.DB.prepare("SELECT id,gateway,transaction_id,status,amount_toman,created_at FROM payments WHERE order_id=? ORDER BY id DESC").bind(id).all()
+      ]);
+      return json({order,items:items.results||[],history:history.results||[],payments:payments.results||[]});
+    }
+    if(id&&match?.[2]&&method==="PATCH"){
+      if(!await requireCsrf())return json({message:"درخواست از نظر CSRF معتبر نیست."},419);
+      body=await bodyJson(request);
+      const allowed=["awaiting_payment","paid","processing","shipped","delivered","cancelled","refunded"];
+      if(!allowed.includes(body.status))return json({message:"وضعیت سفارش معتبر نیست."},422);
+      const before=await env

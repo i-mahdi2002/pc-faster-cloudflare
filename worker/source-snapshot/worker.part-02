@@ -1,0 +1,124 @@
+ WHERE user_id=?").bind(user.id).first()
+    ]);
+    return json({global:parseJson(globalRow?.value_json,{}),personal:parseJson(personalRow?.preferences_json,{})});
+  }
+  const data=await bodyJson(request);
+  const prefs=JSON.stringify(data.preferences||{});
+  if(scope==="global"){
+    await env.DB.prepare("INSERT INTO store_settings(key,value_json,is_public,updated_by) VALUES('admin_preferences_global',?,0,?) ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json,updated_by=excluded.updated_by,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')").bind(prefs,user.id).run();
+    return json({global:JSON.parse(prefs)});
+  }
+  await env.DB.prepare("INSERT INTO admin_preferences(user_id,preferences_json) VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET preferences_json=excluded.preferences_json,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')").bind(user.id,prefs).run();
+  return json({personal:JSON.parse(prefs)});
+}
+
+
+async function customerAuthRoutes(request, env, path) {
+  const method = request.method;
+  if (path === "/customer/register" && method === "POST") {
+    if (!await csrf(request, env)) return json({ message: "درخواست از نظر CSRF معتبر نیست." }, 419);
+    const d = await bodyJson(request);
+    const name = String(d.name || "").trim();
+    const email = String(d.email || "").trim().toLowerCase();
+    const password = String(d.password || "");
+    if (name.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 10 || password.length > 200) return json({ message: "نام، ایمیل معتبر و رمز عبور حداقل ۱۰ کاراکتری الزامی است." }, 422);
+    const exists = await env.DB.prepare("SELECT id FROM users WHERE email=? COLLATE NOCASE").bind(email).first();
+    if (exists) return json({ message: "این ایمیل قبلاً ثبت شده است." }, 409);
+    const salt = randomToken(16), iterations = 150000;
+    const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+    const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: Uint8Array.from(salt.match(/.{2}/g), x => parseInt(x, 16)), iterations, hash: "SHA-256" }, key, 256);
+    const hash = Array.from(new Uint8Array(bits), b => b.toString(16).padStart(2, "0")).join("");
+    const user = await env.DB.prepare("INSERT INTO users(name,email,password_hash,is_active) VALUES(?,?,?,1)").bind(name,email,"pbkdf2$"+iterations+"$"+salt+"$"+hash).run();
+    const userId = Number(user.meta.last_row_id);
+    await env.DB.prepare("INSERT INTO customer_profiles(user_id,first_name) VALUES(?,?)").bind(userId,name).run();
+    return customerSessionResponse(request,env,{id:userId,name,email,is_active:1});
+  }
+  if (path === "/customer/login" && method === "POST") {
+    if (!await csrf(request, env)) return json({ message: "درخواست از نظر CSRF معتبر نیست." }, 419);
+    const d = await bodyJson(request), identity = String(d.identity || d.email || "").trim().toLowerCase(), password = String(d.password || "");
+    if (!identity || !password || password.length > 200) return json({ message: "اطلاعات ورود معتبر نیست." }, 422);
+    const user = await env.DB.prepare("SELECT id,name,email,password_hash,is_active FROM users WHERE email=? COLLATE NOCASE AND deleted_at IS NULL").bind(identity).first();
+    let valid = false;
+    if (user && toBool(user.is_active)) {
+      const p = String(user.password_hash || "").split("$"), iterations = Number(p[1]);
+      if (p.length === 4 && p[0] === "pbkdf2" && Number.isInteger(iterations) && iterations >= 10000 && iterations <= 1000000) {
+        const salt = Uint8Array.from(p[2].match(/.{2}/g) || [], x => parseInt(x,16));
+        const key = await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]);
+        const bits = await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations,hash:"SHA-256"},key,256);
+        const actual = Array.from(new Uint8Array(bits),b=>b.toString(16).padStart(2,"0")).join("");
+        valid = actual.length === p[3].length && actual === p[3];
+      }
+    }
+    const ih = await sha256(identity), ip = await sha256(request.headers.get("CF-Connecting-IP") || "unknown");
+    const cutoff = new Date(Date.now() - 900000).toISOString();
+    const attempts = await env.DB.prepare("SELECT COUNT(*) AS hits FROM login_attempts WHERE identity_hash=? AND ip_hash=? AND succeeded=0 AND attempted_at>?").bind(ih,ip,cutoff).first();
+    if (Number(attempts?.hits || 0) >= 8) return json({message:"تعداد تلاش‌های ورود بیش از حد مجاز است."},429);
+    await env.DB.prepare("INSERT INTO login_attempts(identity_hash,ip_hash,succeeded) VALUES(?,?,?)").bind(ih,ip,valid?1:0).run();
+    if (!valid) return json({message:"ایمیل یا رمز عبور اشتباه است."},401);
+    return customerSessionResponse(request,env,user);
+  }
+  if (path === "/customer/me" && method === "GET") {
+    const user = await currentUser(request,env,"pcf_customer_session");
+    if (!user) return json({message:"نشست مشتری معتبر نیست."},401);
+    const profile = await env.DB.prepare("SELECT u.id,u.name,u.email,u.phone,p.first_name,p.last_name,p.birth_date,p.marketing_opt_in FROM users u LEFT JOIN customer_profiles p ON p.user_id=u.id WHERE u.id=?").bind(user.id).first();
+    return json({user:profile});
+  }
+  if (path === "/customer/logout" && method === "POST") {
+    if (!await csrf(request,env)) return json({message:"درخواست از نظر CSRF معتبر نیست."},419);
+    const token = cookieValue(request,"pcf_customer_session");
+    if (token) await env.DB.prepare("UPDATE user_sessions SET revoked_at=? WHERE token_hash=?").bind(new Date().toISOString(),await sha256(token)).run();
+    const h = new Headers();
+    h.append("Set-Cookie",cookie("pcf_customer_session","",{httpOnly:true,maxAge:0}));
+    return new Response(null,{status:204,headers:h});
+  }
+  return null;
+}
+async function customerSessionResponse(request,env,user) {
+  const csrfToken = cookieValue(request,CSRF_COOKIE);
+  if (!csrfToken) return json({message:"توکن امنیتی معتبر نیست."},419);
+  const token = randomToken(), expires = new Date(Date.now()+SESSION_DAYS*86400000).toISOString();
+  await env.DB.prepare("INSERT INTO user_sessions(id,user_id,token_hash,csrf_token_hash,ip_address,user_agent,expires_at) VALUES(?,?,?,?,?,?,?)")
+    .bind(crypto.randomUUID(),user.id,await sha256(token),await sha256(csrfToken),request.headers.get("CF-Connecting-IP"),request.headers.get("User-Agent"),expires).run();
+  const h = new Headers({"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"});
+  h.append("Set-Cookie",cookie("pcf_customer_session",token,{httpOnly:true,maxAge:SESSION_DAYS*86400}));
+  h.append("Set-Cookie",cookie(CSRF_COOKIE,csrfToken,{maxAge:SESSION_DAYS*86400}));
+  return new Response(JSON.stringify({user:{id:user.id,name:user.name,email:user.email,phone:user.phone||null,is_active:true,roles:[]}}),{status:200,headers:h});
+}
+
+
+async function customerDataRoutes(request, env, path, url) {
+  const method = request.method;
+  const user = await currentUser(request, env, "pcf_customer_session");
+  if (!user) return json({ message: "برای مشاهده این بخش وارد حساب مشتری شوید." }, 401);
+
+  if (path === "/customer/profile" && method === "PUT") {
+    if (!await csrf(request, env)) return json({ message: "درخواست از نظر CSRF معتبر نیست." }, 419);
+    const d = await bodyJson(request);
+    const name = String(d.name || user.name).trim();
+    const phone = String(d.phone || "").trim();
+    if (name.length < 2 || (phone && !/^[+0-9۰-۹\- ]{8,20}$/.test(phone))) return json({ message: "نام یا شماره تلفن معتبر نیست." }, 422);
+    const duplicate = phone ? await env.DB.prepare("SELECT id FROM users WHERE phone=? AND id<>?").bind(phone, user.id).first() : null;
+    if (duplicate) return json({ message: "این شماره تلفن متعلق به حساب دیگری است." }, 409);
+    await env.DB.batch([
+      env.DB.prepare("UPDATE users SET name=?,phone=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(name, phone || null, user.id),
+      env.DB.prepare("INSERT INTO customer_profiles(user_id,first_name,last_name,birth_date,marketing_opt_in) VALUES(?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET first_name=excluded.first_name,last_name=excluded.last_name,birth_date=excluded.birth_date,marketing_opt_in=excluded.marketing_opt_in,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')").bind(user.id, d.first_name || null, d.last_name || null, d.birth_date || null, d.marketing_opt_in ? 1 : 0)
+    ]);
+    const profile = await env.DB.prepare("SELECT u.id,u.name,u.email,u.phone,p.first_name,p.last_name,p.birth_date,p.marketing_opt_in FROM users u LEFT JOIN customer_profiles p ON p.user_id=u.id WHERE u.id=?").bind(user.id).first();
+    return json({ user: profile });
+  }
+
+  if (path === "/customer/addresses" && method === "GET") {
+    const rows = await env.DB.prepare("SELECT id,title,receiver,phone,province,city,detail,postal_code,is_default FROM customer_addresses WHERE user_id=? ORDER BY is_default DESC,id DESC").bind(user.id).all();
+    return json({ data: rows.results || [] });
+  }
+
+  if (path === "/customer/addresses" && method === "POST") {
+    if (!await csrf(request, env)) return json({ message: "درخواست از نظر CSRF معتبر نیست." }, 419);
+    const d = await bodyJson(request);
+    const fields = ["title","receiver","phone","province","city","detail","postal_code"];
+    if (fields.some(k => !String(d[k] || "").trim())) return json({ message: "تمام فیلدهای نشانی الزامی هستند." }, 422);
+    const count = await env.DB.prepare("SELECT COUNT(*) AS total FROM customer_addresses WHERE user_id=?").bind(user.id).first();
+    const isDefault = d.is_default || Number(count?.total || 0) === 0 ? 1 : 0;
+    const values = fields.map(k => String(d[k]).trim());
+    if (isDefault) await env.DB.prepare("UPDATE customer_addresses SET is_default=0 WHERE user_id=?").bind(user.id).run();
+    const result = await env.DB.prepare("INSERT INTO customer_addresses(user_id,title,receiver,phone,province,city,detail,postal_code,is_default) VALUES(?,?,?,?,?,?,?,?,?)").bind(user.id, .

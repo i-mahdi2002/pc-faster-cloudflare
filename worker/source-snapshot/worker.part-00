@@ -1,0 +1,183 @@
+/**
+ * PC FASTER Store API
+ * Independent Cloudflare Worker for the PC FASTER storefront and administrator panel.
+ * D1 is bound exclusively to this Worker; no AI Agent resource is referenced.
+ */
+const SESSION_COOKIE = "pcf_session";
+const CSRF_COOKIE = "XSRF-TOKEN";
+const SESSION_DAYS = 7;
+
+function json(data, status = 200, headers = {}) {
+  const h = new Headers(headers);
+  h.set("Content-Type", "application/json; charset=utf-8");
+  h.set("Cache-Control", "no-store");
+  return new Response(JSON.stringify(data), { status, headers: h });
+}
+
+function cookieValue(request, name) {
+  const header = request.headers.get("Cookie") || "";
+  const found = header.split(";").map(x => x.trim()).find(x => x.startsWith(name + "="));
+  return found ? decodeURIComponent(found.slice(name.length + 1)) : null;
+}
+
+function randomToken(bytes = 32) {
+  const data = new Uint8Array(bytes);
+  crypto.getRandomValues(data);
+  return Array.from(data, b => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function sha256(value) {
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, "0")).join("");
+}
+
+function cookie(name, value, options = {}) {
+  const parts = [name + "=" + encodeURIComponent(value), "Path=/", "Secure", "SameSite=None"];
+  if (options.httpOnly) parts.push("HttpOnly");
+  if (options.maxAge !== undefined) parts.push("Max-Age=" + options.maxAge);
+  return parts.join("; ");
+}
+
+function corsHeaders(request) {
+  const origin = request.headers.get("Origin");
+  const isAllowed = origin && (
+    origin === "https://pc-faster-cloudflare.pages.dev" ||
+    origin === "https://pc-faster-storefront-preview.mmqb2002-04f.workers.dev" ||
+    origin === "https://pc-faster-storefront.mmqb2002-04f.workers.dev" ||
+    origin === "http://localhost:5173" ||
+    origin === "http://127.0.0.1:5173" ||
+    /^https:\/\/[a-z0-9-]+\.pc-faster-cloudflare\.pages\.dev$/.test(origin)
+  );
+  const headers = new Headers({
+    "Vary": "Origin",
+    "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, X-XSRF-TOKEN",
+    "Access-Control-Allow-Credentials": "true",
+    "Access-Control-Max-Age": "86400"
+  });
+  if (isAllowed) headers.set("Access-Control-Allow-Origin", origin);
+  return { headers, allowed: !!isAllowed, origin };
+}
+
+function toBool(value) { return value === true || value === 1 || value === "1"; }
+function parseJson(value, fallback = null) {
+  if (value == null || value === "") return fallback;
+  try { return JSON.parse(value); } catch { return fallback; }
+}
+function normalizeProduct(row) {
+  return {
+    ...row,
+    is_featured: toBool(row.is_featured), is_demo: toBool(row.is_demo), contentMode: toBool(row.is_demo) ? "demo" : "verified",
+    category: row.category_name ? { id: row.category_id, name: row.category_name, slug: row.category_slug } : null,
+    brand: row.brand_name ? { id: row.brand_id, name: row.brand_name, slug: row.brand_slug } : null,
+    images: parseJson(row.images_json, []),
+    variants: parseJson(row.variants_json, []),
+    in_stock: Number(row.stock_quantity || 0) > 0,
+    stock_quantity: Number(row.stock_quantity || 0)
+  };
+}
+
+async function bodyJson(request) {
+  const length = Number(request.headers.get("Content-Length") || 0);
+  if (length > 1024 * 1024) throw new Error("حجم درخواست بیش از حد مجاز است.");
+  const value = await request.json().catch(() => null);
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("بدنه درخواست معتبر نیست.");
+  return value;
+}
+
+async function csrf(request, env) {
+  const cookieToken = cookieValue(request, CSRF_COOKIE);
+  const headerToken = request.headers.get("X-XSRF-TOKEN");
+  if (!cookieToken || !headerToken || cookieToken.length < 32 || headerToken !== cookieToken) return false;
+  const sessionToken = cookieValue(request, SESSION_COOKIE) || cookieValue(request, "pcf_customer_session");
+  if (!sessionToken) return true;
+  const tokenHash = await sha256(sessionToken);
+  const row = await env.DB.prepare(
+    "SELECT csrf_token_hash FROM user_sessions WHERE token_hash = ? AND revoked_at IS NULL AND expires_at > ?"
+  ).bind(tokenHash, new Date().toISOString()).first();
+  return !!row && row.csrf_token_hash === await sha256(cookieToken);
+}
+
+async function currentUser(request, env, cookieName = SESSION_COOKIE) {
+  const token = cookieValue(request, cookieName);
+  if (!token) return null;
+  const tokenHash = await sha256(token);
+  const session = await env.DB.prepare(
+    "SELECT s.id AS session_id, u.id, u.name, u.email, u.is_active FROM user_sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.revoked_at IS NULL AND s.expires_at>? AND u.is_active=1 AND u.deleted_at IS NULL LIMIT 1"
+  ).bind(tokenHash, new Date().toISOString()).first();
+  if (!session) return null;
+  const roles = await env.DB.prepare(
+    "SELECT r.id,r.name,r.slug FROM roles r JOIN role_user ru ON ru.role_id=r.id WHERE ru.user_id=? ORDER BY r.id"
+  ).bind(session.id).all();
+  return { ...session, roles: roles.results || [] };
+}
+
+async function can(user, permission, env) {
+  if (!user) return false;
+  if (user.roles.some(role => role.slug === "super-admin")) return true;
+  const row = await env.DB.prepare(
+    "SELECT 1 AS allowed FROM permission_role pr JOIN permissions p ON p.id=pr.permission_id JOIN role_user ru ON ru.role_id=pr.role_id WHERE ru.user_id=? AND p.slug=? LIMIT 1"
+  ).bind(user.id, permission).first();
+  return !!row;
+}
+
+async function requirePermission(request, env, permission) {
+  const user = await currentUser(request, env);
+  if (!user) return { error: json({ message: "برای ادامه وارد حساب مدیریتی شوید." }, 401) };
+  if (!await can(user, permission, env)) return { error: json({ message: "برای انجام این عملیات مجوز کافی ندارید." }, 403) };
+  return { user };
+}
+
+async function categoryTree(env, includeInactive = false) {
+  const filter = includeInactive ? "" : "WHERE is_active=1 AND show_in_menu=1";
+  const rows = await env.DB.prepare(
+    "SELECT id,parent_id,name,slug,description,image_path,icon,position,is_active,show_in_menu,meta_title,meta_description FROM categories " + filter + " ORDER BY position,name"
+  ).all();
+  const map = new Map();
+  for (const row of rows.results || []) map.set(row.id, { ...row, is_active: toBool(row.is_active), show_in_menu: toBool(row.show_in_menu), children: [] });
+  const roots = [];
+  for (const item of map.values()) {
+    if (item.parent_id && map.has(item.parent_id)) map.get(item.parent_id).children.push(item);
+    else roots.push(item);
+  }
+  return roots;
+}
+
+async function productBySlug(env, slug) {
+  const row = await env.DB.prepare(
+    "SELECT p.*,c.name AS category_name,c.slug AS category_slug,b.name AS brand_name,b.slug AS brand_slug," +
+    "(SELECT COALESCE(SUM(i.quantity-i.reserved_quantity),0) FROM inventories i WHERE i.product_id=p.id) AS stock_quantity," +
+    "(SELECT json_group_array(json_object('id',x.id,'path',x.path,'alt',x.alt,'position',x.position,'is_primary',x.is_primary)) FROM (SELECT * FROM product_images WHERE product_id=p.id ORDER BY is_primary DESC,position) x) AS images_json," +
+    "(SELECT json_group_array(json_object('id',v.id,'sku',v.sku,'name',v.name,'attributes',json(v.attributes_json),'price_delta_toman',v.price_delta_toman,'is_active',v.is_active)) FROM product_variants v WHERE v.product_id=p.id AND v.is_active=1) AS variants_json " +
+    "FROM products p LEFT JOIN categories c ON c.id=p.category_id LEFT JOIN brands b ON b.id=p.brand_id WHERE p.slug=? AND p.status='active' AND p.deleted_at IS NULL LIMIT 1"
+  ).bind(slug).first();
+  return row ? normalizeProduct(row) : null;
+}
+
+async function publicProducts(url, env) {
+  const page = Math.max(1, Number(url.searchParams.get("page") || 1));
+  const perPage = Math.min(60, Math.max(1, Number(url.searchParams.get("per_page") || 24)));
+  const q = (url.searchParams.get("q") || "").trim();
+  const category = url.searchParams.get("category");
+  const brand = url.searchParams.get("brand");
+  const min = url.searchParams.get("min_price");
+  const max = url.searchParams.get("max_price");
+  const stock = url.searchParams.get("in_stock");
+  const sale = url.searchParams.get("on_sale");
+  const where = ["p.status='active'", "p.deleted_at IS NULL", "c.is_active=1"];
+  const values = [];
+  if (q) { where.push("(p.name LIKE ? OR p.model LIKE ? OR p.sku LIKE ? OR p.short_description LIKE ?)"); values.push("%"+q+"%","%"+q+"%","%"+q+"%","%"+q+"%"); }
+  if (category) { where.push("(c.slug=? OR c.parent_id IN (SELECT id FROM categories WHERE slug=?))"); values.push(category,category); }
+  if (brand) { where.push("(b.slug=? OR b.name=?)"); values.push(brand,brand); }
+  if (min !== null && min !== "") { where.push("p.price_toman>=?"); values.push(Math.max(0,Number(min))); }
+  if (max !== null && max !== "") { where.push("p.price_toman<=?"); values.push(Math.max(0,Number(max))); }
+  if (stock === "1" || stock === "true") where.push("EXISTS(SELECT 1 FROM inventories i WHERE i.product_id=p.id AND i.quantity>i.reserved_quantity)");
+  if (sale === "1" || sale === "true") where.push("p.compare_at_price_toman IS NOT NULL AND p.compare_at_price_toman>p.price_toman");
+  const orderMap = { newest:"p.created_at DESC", price_asc:"p.price_toman ASC", price_desc:"p.price_toman DESC", name:"p.name COLLATE NOCASE ASC", featured:"p.is_featured DESC,p.created_at DESC" };
+  const sort = orderMap[url.searchParams.get("sort")] || orderMap.featured;
+  const condition = where.join(" AND ");
+  const count = await env.DB.prepare("SELECT COUNT(*) AS total FROM products p JOIN categories c ON c.id=p.category_id LEFT JOIN brands b ON b.id=p.brand_id WHERE "+condition).bind(...values).first();
+  const total = Number(count?.total || 0);
+  const offset = (page - 1) * perPage;
+  const result = await env.DB.prepare(
+    "SELECT p.*,c.name AS category_name,c.slug AS category_slug,b.name AS brand_name,b.slug AS brand
