@@ -5,7 +5,7 @@ import { Link, useRoute } from "@/lib/router";
 import { useStore } from "@/lib/store";
 import { Img, Container, Carousel, SectionHead } from "@/components/ui/primitives";
 import { ProductCard } from "@/components/ui/ProductCard";
-import { availabilityLabel, faNum } from "@/lib/format";
+import { availabilityLabel, faNum, finalPrice } from "@/lib/format";
 import { cn } from "@/utils/cn";
 
 type ProductTab = "desc" | "specs" | "reviews" | "qa";
@@ -41,8 +41,9 @@ export function ProductPage() {
   const accessories = dataProvider.getProducts({ category: ["keyboard", "mouse", "headset", "mousepad", "streaming"], limit: 12 }).filter((item) => item.id !== p.id);
   const effectiveAvailability = selectedVariant?.availability ?? p.availability;
   const out = effectiveAvailability === "out-of-stock";
-  const undiscounted = p.price + (selectedVariant?.priceDelta ?? 0) + (selectedWarranty?.priceDelta ?? 0);
-  const price = Math.round(undiscounted * (1 - (p.discountPercent ?? 0) / 100));
+  const optionPrice = (selectedVariant?.priceDelta ?? 0) + (selectedWarranty?.priceDelta ?? 0);
+  const undiscounted = p.price + optionPrice;
+  const price = finalPrice(p) + optionPrice;
   const currency = dataProvider.getSiteSettings().currency;
   const stockClass = effectiveAvailability === "in-stock" ? "text-emerald-500" : effectiveAvailability === "low-stock" ? "text-amber-500" : out ? "text-rose-500" : "text-violet-400";
   const money = (value: number) => `${faNum(value)} ${currency}`;
@@ -59,7 +60,6 @@ export function ProductPage() {
   };
 
   return <main className="product-page commerce-light-page min-h-screen bg-paper text-ink" dir="rtl">
-    <div className="border-b border-amber-300 bg-amber-50 px-4 py-3 text-center text-xs leading-6 text-amber-900">اطلاعات این کالا از کاتالوگ نمونه فرانت‌اند است و قیمت، تنوع، گارانتی و موجودی آن به API واقعی فروشگاه متصل نیست.</div>
     <div className="product-crumb border-b border-paperline bg-paper2">
       <Container className="py-3.5">
         <nav aria-label="مسیر صفحه" className="flex flex-wrap items-center gap-1.5 text-[11px] text-ink2">
