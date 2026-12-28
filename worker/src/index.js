@@ -1070,7 +1070,7 @@ async function adminExtraRoutes(request, env, path, url) {
       if(!await csrf(request,env))return json({message:"درخواست از نظر CSRF معتبر نیست."},419);
       const d=await bodyJson(request),settings=d.settings||{};
       const profile=settings.store_profile||{},bank=settings.bank_transfer||{};
-      const storeProfile={store_name:String(profile.store_name||"PC FASTER").trim().slice(0,100),support_phone:String(profile.support_phone||"").trim().slice(0,40),support_email:String(profile.support_email||"").trim().toLowerCase().slice(0,160),address:String(profile.address||"").trim().slice(0,500)};
+      const storeProfile={store_name:String(profile.store_name||"PC FASTER").trim().slice(0,100),tagline:String(profile.tagline||"").trim().slice(0,200),support_phone:String(profile.support_phone||"").trim().slice(0,40),whatsapp:String(profile.whatsapp||"").trim().slice(0,40),support_email:String(profile.support_email||"").trim().toLowerCase().slice(0,160),address:String(profile.address||"").trim().slice(0,500),hours:String(profile.hours||"").trim().slice(0,160),social:[]};
       const card=String(bank.card_number||"").replace(/[\s-]/g,""),iban=String(bank.iban||"").replace(/[\s-]/g,"").toUpperCase();
       const bankTransfer={bank_name:String(bank.bank_name||"").trim().slice(0,100),account_holder:String(bank.account_holder||"").trim().slice(0,120),card_number:card,iban};
       if(storeProfile.support_email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(storeProfile.support_email))return json({message:"ایمیل پشتیبانی معتبر نیست."},422);
