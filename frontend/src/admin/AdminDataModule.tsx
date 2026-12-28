@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Activity, AlertCircle, Check, LoaderCircle, RefreshCw, Save, Plus, Package, Search } from "lucide-react";
+import { AlertCircle, LoaderCircle, RefreshCw, Save, Plus, Search } from "lucide-react";
 import { apiRequest } from "@/lib/api/client";
 
 type Section = "orders" | "inventory" | "customers" | "reviews" | "discounts" | "content" | "analytics" | "admins";
@@ -124,7 +124,6 @@ export function AdminDataModule({ section, onNotice }: { section: Section; onNot
   const updateOrderStatus=(row:Row,status:string)=>perform(row.id as number,()=>apiRequest("/admin/orders/"+row.id+"/status",{method:"PATCH",body:JSON.stringify({status})}),"وضعیت سفارش به‌روزرسانی شد.");
   const updateReview=(row:Row,status:string)=>perform(row.id as number,()=>apiRequest("/admin/reviews/"+row.id,{method:"PATCH",body:JSON.stringify({status})}),"وضعیت دیدگاه ذخیره شد.");
   const updateInventory=(row:Row,quantity:number)=>perform(row.id as number,()=>apiRequest("/admin/inventory/"+row.id,{method:"PATCH",body:JSON.stringify({quantity})}),"موجودی در سرور ذخیره شد.");
-  const toggleCustomer=(row:Row)=>perform(row.id as number,()=>apiRequest("/admin/customers/"+row.id,{method:"PATCH",body:JSON.stringify({is_active:!Boolean(row.is_active)})}),"وضعیت حساب مشتری تغییر کرد.");
   const updateAdminRoles=(row:Row)=>perform(row.id as number,()=>apiRequest("/admin/admins/"+row.id+"/roles",{method:"PUT",body:JSON.stringify({roles:(roleSlugs[String(row.id)]||"").split(",").map(x=>x.trim()).filter(Boolean)})}),"نقش‌های مدیر ذخیره شدند.");
   const [inventoryDrafts,setInventoryDrafts]=useState<Record<string,string>>({});
   const filtered=rows.filter(row=>!query||Object.values(row).some(value=>String(value??"").toLocaleLowerCase().includes(query.toLocaleLowerCase())));
@@ -169,7 +168,17 @@ export function AdminDataModule({ section, onNotice }: { section: Section; onNot
       </div><button className={button+" mt-3"} disabled={busyId==="new-page"}><Plus size={15}/> ایجاد صفحه</button></form>
     </div>}
 
-    {section==="admins"&&<div className={card}><h3 className="mb-3 text-sm font-black text-[#252431]">مدیران و نقش‌ها</h3><div className="grid gap-2">{roles.map(role=><div key={String(role.id)} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#f7f7fa] p-3 text-xs"><b>{asText(role.name)} · {asText(role.slug)}</b><span className="text-[#777]">{Array.isArray(role.permissions)?role.permissions.length+" مجوز":""}</span></div>)}</div><div className="mt-4 text-xs text-[#777]">فهرست مجوزها: {permissions.map(p=>String(p.slug)).join("، ")}</div></div>}
+    {section==="admins"&&<div className={card}><h3 className="mb-3 text-sm font-black text-[#252431]">مدیران و نقش‌ها</h3><div className="grid gap-2">{roles.map(role=><div key={String(role.id)} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#f7f7fa] p-3 text-xs"><b>{asText(role.name)} · {asText(role.slug)}</b><span className="text-[#777]">{Array.isArray(role.permissions)?role.permissions.length+" مجوز":""}</span></div>)}</div><div className="mt-4 text-xs text-[#777]">فهرست مجوزها: {permissions.map(p=>String(p.slug)).join("، ")}</div>
+      <h3 className="mb-3 mt-5 border-t border-[#e5e5e9] pt-4 text-sm font-black text-[#252431]">حساب‌های مدیریتی</h3>
+      {loading?<div className="py-6 text-center text-xs text-[#777]">در حال دریافت فهرست مدیران…</div>:rows.length===0?<div className="py-6 text-center text-xs text-[#777]">هنوز مدیر جداگانه‌ای ثبت نشده است.</div>:<div className="space-y-3">{rows.map((row,index)=>{
+        const id=String(row.id??index),current=Array.isArray(row.roles)?(row.roles as Row[]).map(role=>String(role.slug)).join(", "):"";
+        return <div key={id} className="grid gap-2 rounded-lg bg-[#f7f7fa] p-3 sm:grid-cols-[1fr_2fr_auto] sm:items-center">
+          <div><b className="block text-xs">{asText(row.name)}</b><small className="text-[#888]" dir="ltr">{asText(row.email)}</small></div>
+          <input className={field} aria-label="شناسه نقش‌ها با ویرگول" placeholder="super-admin, catalog-manager" value={roleSlugs[id]??current} onChange={event=>setRoleSlugs(x=>({...x,[id]:event.target.value}))}/>
+          <button type="button" className={button} disabled={busyId===row.id} onClick={()=>void updateAdminRoles(row)}><Save size={14}/> ذخیره نقش</button>
+        </div>;
+      })}</div>}
+    </div>}
 
     {section!=="analytics"&&section!=="discounts"&&section!=="content"&&section!=="admins"&&<div className={card}>
       <div className="mb-3 flex flex-wrap items-center gap-2"><label className="flex min-w-[220px] flex-1 items-center gap-2 rounded-lg border border-[#e5e5e9] px-3 py-2"><Search size={15} className="text-[#888]"/><input className="min-w-0 flex-1 text-sm outline-none" value={query} onChange={e=>setQuery(e.target.value)} placeholder="جستجو در فهرست…"/></label><span className="text-xs text-[#777]">{formatNumber(filtered.length)} مورد</span></div>
