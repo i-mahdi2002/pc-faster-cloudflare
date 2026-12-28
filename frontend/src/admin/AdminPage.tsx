@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import {
-  Activity, AlertCircle, Archive, Boxes, Check, ChevronDown, ChevronLeft, ChevronRight,
+  Activity, AlertCircle, Archive, Boxes, Check, ChevronDown, ChevronLeft, ChevronRight, Home,
   CircleHelp, Cpu, FolderTree, Gauge, LayoutDashboard, LifeBuoy, LoaderCircle, LogOut,
   Menu, Moon, Package, PanelRightClose, PanelRightOpen, Pencil, Plus,
   RefreshCw, Search, Settings, ShieldCheck, SlidersHorizontal, Sun, Tag, X, Zap,
@@ -12,7 +12,7 @@ import {
 import "./admin.css";
 import { AdminExtraSection } from "./AdminExtraSection";
 
-type Section = "overview" | "products" | "categories" | "settings" | "orders" | "inventory" | "customers" | "reviews" | "discounts" | "content" | "analytics" | "admins";
+type Section = "overview" | "products" | "categories" | "settings" | "orders" | "inventory" | "customers" | "reviews" | "discounts" | "content" | "homepage" | "analytics" | "admins";
 type Notice = { kind: "success" | "error" | "info"; text: string };
 type Preferences = { theme: "light" | "dark" | "system"; font_scale: "normal" | "large" | "largest"; density: "comfortable" | "compact"; accent: string; sidebar: "expanded" | "collapsed"; widgets: string[] };
 
@@ -36,7 +36,7 @@ const NAV_GROUPS = [
   ] },
   { title: "رشد و ارتباط", items: [
     ["reviews", "دیدگاه‌ها و پرسش‌ها", MessageSquare, true], ["discounts", "تخفیف‌ها و کدها", Tag, true],
-    ["content", "محتوا و بنرها", Monitor, true], ["analytics", "گزارش‌ها و تحلیل", FileBarChart, true],
+    ["content", "محتوا و بنرها", Monitor, true], ["homepage", "مدیریت صفحه اصلی", Home, true], ["analytics", "گزارش‌ها و تحلیل", FileBarChart, true],
   ] },
   { title: "سیستم", items: [["admins", "مدیران و دسترسی‌ها", ShieldCheck, true], ["settings", "تنظیمات پنل", Settings, true]] },
 ] as const;
@@ -223,7 +223,7 @@ function AdminWorkspace({ user, onLogout }: { user: BackendUser; onLogout: () =>
         {section === "products" && (catalogAccess ? <ProductsSection products={products} categories={flatCategories.map(row => row.item)} total={productTotal} page={productPage} lastPage={productLastPage} loading={productsLoading} error={productError} query={query} onPage={setProductPage} onEdit={setProductEditor} onArchive={product => void archiveProduct(product)} onRefresh={() => void loadProducts(productQuery, productPage)}/> : <NoAccess/>) }
         {section === "categories" && (catalogAccess ? <CategoriesSection flat={flatCategories} loading={categoriesLoading} error={categoryError} query={categoryQuery} onQuery={setCategoryQuery} onEdit={setCategoryEditor} onDelete={category => void deleteCategory(category)} onRefresh={() => void loadCategories()}/> : <NoAccess/>) }
         {section === "settings" && (settingsAccess ? <SettingsSection preferences={preferences} globalPreferences={globalPreferences} scope={preferenceScope} loading={preferencesLoading} saving={savingPreferences} error={preferencesError} onScope={setPreferenceScope} onChange={updatePreference} onSave={() => void savePrefs()}/> : <NoAccess/>) }
-        {!supportedSection && <AdminExtraSection section={section as "orders" | "inventory" | "customers" | "reviews" | "discounts" | "content" | "analytics" | "admins"}/> }
+        {!supportedSection && <AdminExtraSection section={section as "orders" | "inventory" | "customers" | "reviews" | "discounts" | "content" | "homepage" | "analytics" | "admins"}/> }
 
         <footer className="admin-footer"><span>© PC FASTER · پنل مدیریت</span><span><ShieldCheck size={14}/> احراز هویت نشست‌محور · مجوز سمت سرور</span><button onClick={() => showNotice("info", "PC FASTER Admin · API v1")}>API v1</button></footer>
       </div>

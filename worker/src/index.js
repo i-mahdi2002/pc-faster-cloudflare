@@ -1059,6 +1059,29 @@ async function adminExtraRoutes(request, env, path, url) {
     }
   }
 
+  if(path==="/admin/homepage-sections"){
+    gate=await gateFor("settings.manage_global");if(gate.error)return gate.error;
+    if(method==="GET"){
+      const row=await env.DB.prepare("SELECT value_json FROM store_settings WHERE key='homepage_sections'").first();
+      return json({data:parseJson(row?.value_json,[])});
+    }
+    if(method==="PUT"){
+      if(!await csrf(request,env))return json({message:"درخواست از نظر CSRF معتبر نیست."},419);
+      const d=await bodyJson(request),sections=d.sections;
+      if(!Array.isArray(sections)||sections.length>30)return json({message:"حداکثر ۳۰ بخش صفحه اصلی قابل ذخیره است."},422);
+      for(const section of sections){
+        if(!section||typeof section!=="object"||typeof section.id!=="string"||!section.id.trim()||typeof section.type!=="string"||!section.type.trim()||typeof section.visible!=="boolean"||!Number.isFinite(Number(section.order)))return json({message:"ساختار یکی از بخش‌ها معتبر نیست."},422);
+      }
+      const value=JSON.stringify(sections);
+      if(value.length>80000)return json({message:"حجم محتوای صفحه اصلی بیش از حد مجاز است."},413);
+      const before=await env.DB.prepare("SELECT value_json FROM store_settings WHERE key='homepage_sections'").first();
+      await env.DB.prepare("INSERT INTO store_settings(key,value_json,is_public) VALUES('homepage_sections',?,1) ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json,is_public=1").bind(value).run();
+      await audit(env,gate.user.id,"homepage_sections.updated","store_setting","homepage_sections",request,before,sections);
+      return json({success:true,count:sections.length});
+    }
+    return json({message:"روش HTTP پشتیبانی نمی‌شود."},405);
+  }
+
   return null;
 }
 

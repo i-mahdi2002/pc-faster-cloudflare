@@ -10,11 +10,13 @@ import { queryProducts } from "./products";
 import { services } from "./services";
 import { gallery } from "./gallery";
 import { footer } from "./footer";
-import { homepageSections } from "./homepage-sections";
-import type { Category, ProductQuery, Product } from "./types";
+
+import type { Category, ProductQuery, Product, HomepageSection } from "./types";
 
 let liveCategories: Category[] = [];
 let liveProducts: Product[] = [];
+let liveHomepageSections: HomepageSection[] = [];
+export function setRemoteHomepageSections(sections: HomepageSection[]) { liveHomepageSections = sections; }
 export function setRemoteCatalog(nextProducts: Product[], nextCategories: Category[]) {
   liveProducts = nextProducts;
   liveCategories = nextCategories;
@@ -30,7 +32,7 @@ export const dataProvider = {
   getCategories: () => liveCategories,
   getCategory: (id: string): Category | undefined => liveCategories.find((c) => c.id === id || c.slug === id),
   getCategoryGroups: () => categoryGroups,
-  getHomepageSections: () => [...homepageSections].filter((s) => s.visible).sort((a, b) => a.order - b.order),
+  getHomepageSections: () => [...liveHomepageSections].filter((s) => s.visible).sort((a, b) => a.order - b.order),
   getProducts: (q?: ProductQuery) => queryProducts(q, liveProducts),
   getAllProducts: () => liveProducts,
   getProduct: (idOrSlug: string): Product | undefined => liveProducts.find((p) => p.id === idOrSlug || p.slug === idOrSlug),
