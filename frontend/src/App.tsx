@@ -62,53 +62,50 @@ function CatalogBootstrap() {
     }
 
     let active = true;
-    const controller = new AbortController();
-    // Never leave the whole storefront behind an endless loading screen.
-    const timeout = window.setTimeout(() => controller.abort(), 8000);
-
     setStatus("loading");
     setLoadError("");
 
-    const loadCatalog = async () => {
+    // Each public endpoint gets its own timeout. A slow settings/banner query
+    // must not discard categories and products that have already loaded.
+    const requestJson = async <T,>(url: string): Promise<T> => {
+      const controller = new AbortController();
+      const timeout = window.setTimeout(() => controller.abort(), 15000);
       try {
-        const requestOptions: RequestInit = {
+        const response = await fetch(url, {
           headers: { Accept: "application/json" },
           signal: controller.signal,
           cache: "no-store",
-        };
-        const [categoryResponse, productResponse, storefrontResponse] = await Promise.all([
-          fetch("/api/v1/categories", requestOptions),
-          fetch("/api/v1/products?per_page=60", requestOptions),
-          fetch("/api/v1/storefront", requestOptions),
-        ]);
+        });
+        if (!response.ok) throw new Error(`${url} (HTTP ${response.status})`);
+        return await response.json() as T;
+      } finally {
+        window.clearTimeout(timeout);
+      }
+    };
 
-        if (!categoryResponse.ok || !productResponse.ok || !storefrontResponse.ok) {
-          const failed = [
-            !categoryResponse.ok ? `دسته‌بندی‌ها (${categoryResponse.status})` : "",
-            !productResponse.ok ? `محصولات (${productResponse.status})` : "",
-            !storefrontResponse.ok ? `تنظیمات فروشگاه (${storefrontResponse.status})` : "",
-          ].filter(Boolean).join("، ");
-          throw new Error(`دریافت اطلاعات از سرور ناموفق بود: ${failed}`);
-        }
+    const loadCatalog = async () => {
+      const [categoryResult, productResult, storefrontResult] = await Promise.allSettled([
+        requestJson<any[]>("/api/v1/categories"),
+        requestJson<{ data?: any[] }>("/api/v1/products?per_page=60"),
+        requestJson<{
+          settings?: Array<{ key: string; value: any }>;
+          shipping_methods?: any[];
+          pages?: any[];
+          banners?: any[];
+        }>("/api/v1/storefront"),
+      ]);
 
-        const [categoryRows, productPayload, storefront] = await Promise.all([
-          categoryResponse.json() as Promise<any[]>,
-          productResponse.json() as Promise<{ data?: any[] }>,
-          storefrontResponse.json() as Promise<{
-            settings?: Array<{ key: string; value: any }>;
-            shipping_methods?: any[];
-            pages?: any[];
-            banners?: any[];
-          }>,
-        ]);
+      if (!active) return;
 
-        if (!Array.isArray(categoryRows) || !Array.isArray(productPayload?.data)) {
-          throw new Error("ساختار اطلاعات دسته‌بندی یا محصولات از سرور معتبر نیست.");
-        }
+      const categoryRows = categoryResult.status === "fulfilled" && Array.isArray(categoryResult.value)
+        ? categoryResult.value : null;
+      const productPayload = productResult.status === "fulfilled" && Array.isArray(productResult.value?.data)
+        ? productResult.value : null;
 
-        const homepage = storefront.settings?.find((setting) => setting.key === "homepage_sections")?.value;
-        const settings = Object.fromEntries((storefront.settings || []).map((setting) => [setting.key, setting.value]));
-        const nextCategories: Category[] = categoryRows.map((row) => ({
+      // Hydrate the catalog as soon as its own endpoints succeed; do not wait
+      // for unrelated store-profile, page, shipping or banner settings.
+      if (categoryRows || productPayload) {
+        const nextCategories: Category[] = (categoryRows || []).map((row) => ({
           id: String(row.slug),
           slug: String(row.slug),
           title: String(row.name),
@@ -117,7 +114,7 @@ function CatalogBootstrap() {
           icon: row.icon || undefined,
           href: "/category/" + row.slug,
         }));
-        const nextProducts: Product[] = productPayload.data.map((row) => {
+        const nextProducts: Product[] = (productPayload?.data || []).map((row) => {
           const categorySlug = String(row.category?.slug || row.category_slug || row.category_id);
           const images = Array.isArray(row.images) ? row.images : [];
           const primary = images.find((image: any) => image.is_primary) || images[0];
@@ -154,40 +151,44 @@ function CatalogBootstrap() {
             })),
           } as Product;
         });
+        setRemoteCatalog(nextProducts, nextCategories);
+      }
 
-        if (!active) return;
+      if (storefrontResult.status === "fulfilled") {
+        const storefront = storefrontResult.value;
+        const homepage = storefront.settings?.find((setting) => setting.key === "homepage_sections")?.value;
+        const settings = Object.fromEntries((storefront.settings || []).map((setting) => [setting.key, setting.value]));
         setRemoteHomepageSections(Array.isArray(homepage) ? homepage : []);
         setRemoteStorefront(settings, storefront.shipping_methods || [], storefront.banners || []);
         setRemoteContentPages(storefront.pages || []);
-        setRemoteCatalog(nextProducts, nextCategories);
-        setStatus("ready");
-      } catch (error) {
-        if (!active) return;
-        setLoadError(
-          error instanceof Error && error.name === "AbortError"
-            ? "پاسخ سرور بیش از ۸ ثانیه طول کشید. اتصال API یا دیتابیس را بررسی کنید."
-            : error instanceof Error
-              ? error.message
-              : "ارتباط با سرور فروشگاه برقرار نشد."
-        );
-        setStatus("error");
-      } finally {
-        window.clearTimeout(timeout);
       }
+
+      if (!categoryRows && !productPayload) {
+        const errors = [categoryResult, productResult]
+          .filter((result) => result.status === "rejected")
+          .map((result) => result.status === "rejected" ? String(result.reason?.message || result.reason) : "")
+          .filter(Boolean);
+        setLoadError(errors.join("؛ ") || "دریافت اطلاعات کاتالوگ از سرور ناموفق بود.");
+        setStatus("error");
+        return;
+      }
+
+      // Storefront settings are optional for first paint; their failure must
+      // not hide a successfully loaded catalog or the original homepage UI.
+      setStatus("ready");
     };
 
-    void loadCatalog();
-    return () => {
-      active = false;
-      window.clearTimeout(timeout);
-      controller.abort();
-    };
+    void loadCatalog().catch((error) => {
+      if (!active) return;
+      setLoadError(error instanceof Error ? error.message : "ارتباط با سرور فروشگاه برقرار نشد.");
+      setStatus("error");
+    });
+
+    return () => { active = false; };
   }, [attempt, isAdminRoute]);
 
   if (isAdminRoute) return <RoutesWithShell />;
 
-  // Keep the storefront shell interactive while public data refreshes. The
-  // previous full-screen loader hid all content behind three API responses.
   return (
     <>
       <RoutesWithShell />
