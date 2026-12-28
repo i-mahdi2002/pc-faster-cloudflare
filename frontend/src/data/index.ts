@@ -4,7 +4,9 @@
  * Public UI reads only the server-hydrated data; there is no local demo-catalog fallback.
  */
 import { siteSettings } from "./site-settings";
-
+import { homepageSections } from "./homepage-sections";
+import { services } from "./services";
+import { gallery } from "./gallery";
 import { queryProducts } from "./products";
 
 import type { Category, ProductQuery, Product, HomepageSection, NavItem, Service, GalleryItem, FooterData } from "./types";
@@ -41,7 +43,7 @@ export const dataProvider = {
   getCategories: () => liveCategories,
   getCategory: (id: string): Category | undefined => liveCategories.find((c) => c.id === id || c.slug === id),
   getCategoryGroups: () => [],
-  getHomepageSections: () => [...liveHomepageSections].filter((s) => s.visible).sort((a, b) => a.order - b.order),
+  getHomepageSections: () => [...(liveHomepageSections.length ? liveHomepageSections : homepageSections)].filter((s) => s.visible).sort((a, b) => a.order - b.order),
   getContentPages: () => liveContentPages.filter(page=>page.status==="published"),
   getProducts: (q?: ProductQuery) => queryProducts(q, liveProducts),
   getAllProducts: () => liveProducts,
@@ -52,7 +54,7 @@ export const dataProvider = {
     if (!t) return [];
     return liveProducts.filter((p) => `${p.name} ${p.brand} ${p.model}`.toLowerCase().includes(t)).slice(0, limit);
   },
-  getServices: (_ids?: string[]) => [] as Service[],
-  getGallery: (_ids?: string[]) => [] as GalleryItem[],
+  getServices: (ids?: string[]) => ids?.length ? services.filter((service) => ids.includes(service.id)) : services,
+  getGallery: (ids?: string[]) => ids?.length ? gallery.filter((item) => ids.includes(item.id)) : gallery,
 };
 export type DataProvider = typeof dataProvider;
