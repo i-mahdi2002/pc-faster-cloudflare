@@ -120,12 +120,15 @@ async function loadOwnerAccessJwks(forceRefresh = false) {
 }
 
 async function ownerAccessIdentity(request, ctx) {
-  if (ctx?.access) {
-    if (ctx.access.aud !== OWNER_SETUP_ACCESS_AUD) return null;
+  // Prefer the native Access identity when this Worker is the Access entry
+  // point. A service-binding invocation may not expose ctx.access, so fall
+  // through to the signed assertion header in that case.
+  if (ctx?.access?.aud === OWNER_SETUP_ACCESS_AUD) {
     try {
-      return await ctx.access.getIdentity();
+      const identity = await ctx.access.getIdentity();
+      if (identity?.email) return identity;
     } catch {
-      return null;
+      // Continue with signature verification of the forwarded JWT below.
     }
   }
 
