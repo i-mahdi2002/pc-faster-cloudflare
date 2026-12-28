@@ -78,6 +78,12 @@ function CatalogBootstrap() {
         });
         if (!response.ok) throw new Error(`${url} (HTTP ${response.status})`);
         return await response.json() as T;
+      } catch (error) {
+        // Report the timed-out endpoint instead of the opaque browser AbortError text.
+        if (controller.signal.aborted) {
+          throw new Error(`مهلت دریافت اطلاعات از ${url} پس از ۱۵ ثانیه تمام شد.`);
+        }
+        throw error;
       } finally {
         window.clearTimeout(timeout);
       }
