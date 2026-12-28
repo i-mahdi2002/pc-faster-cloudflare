@@ -11,8 +11,9 @@ import {
 } from "@/lib/api/client";
 import "./admin.css";
 import { AdminExtraSection } from "./AdminExtraSection";
+import { PasswordChangeForm } from "@/components/ui/PasswordChangeForm";
 
-type Section = "overview" | "products" | "categories" | "settings" | "orders" | "inventory" | "customers" | "reviews" | "discounts" | "content" | "homepage" | "store" | "shipping" | "analytics" | "admins";
+type Section = "overview" | "products" | "categories" | "settings" | "security" | "orders" | "inventory" | "customers" | "reviews" | "discounts" | "content" | "homepage" | "store" | "shipping" | "analytics" | "admins";
 type Notice = { kind: "success" | "error" | "info"; text: string };
 type Preferences = { theme: "light" | "dark" | "system"; font_scale: "normal" | "large" | "largest"; density: "comfortable" | "compact"; accent: string; sidebar: "expanded" | "collapsed"; widgets: string[] };
 
@@ -38,7 +39,7 @@ const NAV_GROUPS = [
     ["reviews", "دیدگاه‌ها و پرسش‌ها", MessageSquare, true], ["discounts", "تخفیف‌ها و کدها", Tag, true],
     ["content", "محتوا و بنرها", Monitor, true], ["homepage", "مدیریت صفحه اصلی", Home, true], ["store", "اطلاعات فروشگاه و پرداخت", Store, true], ["analytics", "گزارش‌ها و تحلیل", FileBarChart, true],
   ] },
-  { title: "سیستم", items: [["admins", "مدیران و دسترسی‌ها", ShieldCheck, true], ["settings", "تنظیمات پنل", Settings, true]] },
+  { title: "سیستم", items: [["admins", "مدیران و دسترسی‌ها", ShieldCheck, true], ["settings", "تنظیمات پنل", Settings, true], ["security", "امنیت حساب", LockKeyhole, true]] },
 ] as const;
 
 function Login({ onLogin }: { onLogin: (user: BackendUser) => void }) {
@@ -223,6 +224,7 @@ function AdminWorkspace({ user, onLogout }: { user: BackendUser; onLogout: () =>
         {section === "products" && (catalogAccess ? <ProductsSection products={products} categories={flatCategories.map(row => row.item)} total={productTotal} page={productPage} lastPage={productLastPage} loading={productsLoading} error={productError} query={query} onPage={setProductPage} onEdit={setProductEditor} onArchive={product => void archiveProduct(product)} onRefresh={() => void loadProducts(productQuery, productPage)}/> : <NoAccess/>) }
         {section === "categories" && (catalogAccess ? <CategoriesSection flat={flatCategories} loading={categoriesLoading} error={categoryError} query={categoryQuery} onQuery={setCategoryQuery} onEdit={setCategoryEditor} onDelete={category => void deleteCategory(category)} onRefresh={() => void loadCategories()}/> : <NoAccess/>) }
         {section === "settings" && (settingsAccess ? <SettingsSection preferences={preferences} globalPreferences={globalPreferences} scope={preferenceScope} loading={preferencesLoading} saving={savingPreferences} error={preferencesError} onScope={setPreferenceScope} onChange={updatePreference} onSave={() => void savePrefs()}/> : <NoAccess/>) }
+        {section === "security" && <PasswordChangeForm variant="admin"/>}
         {!supportedSection && <AdminExtraSection section={section as "orders" | "inventory" | "customers" | "reviews" | "discounts" | "content" | "homepage" | "store" | "shipping" | "analytics" | "admins"}/> }
 
         <footer className="admin-footer"><span>© PC FASTER · پنل مدیریت</span><span><ShieldCheck size={14}/> احراز هویت نشست‌محور · مجوز سمت سرور</span><button onClick={() => showNotice("info", "PC FASTER Admin · API v1")}>API v1</button></footer>
@@ -251,8 +253,8 @@ function OverviewSection({ catalogAccess, products, productTotal, categories, lo
         <MetricCard title="دسته‌بندی‌ها" value={loading ? "—" : fa(categoryCount)} icon={FolderTree} tone="blue" note="شامل زیرشاخه‌های API"/>
       </div>
       <div className="admin-dashboard-grid">
-        <section className="admin-card admin-live-card"><div className="admin-card-heading"><div><h3>وضعیت کاتالوگ</h3><p>خلاصه داده‌های واقعی دریافت‌شده از API</p></div><Database size={20}/></div><div className="admin-catalog-summary"><div><span>محصولات ویژه در صفحه جاری</span><b>{loading ? "—" : fa(featured)}</b></div><div><span>دسته‌بندی‌های فعال</span><b>{loading ? "—" : fa(flatten(categories).filter(row => row.item.is_active).length)}</b></div><div><span>وضعیت همگام‌سازی</span><b className="admin-status-ok">{loading ? "در حال دریافت" : "آخرین پاسخ API"}</b></div></div><div className="admin-module-note"><ShieldCheck size={16}/> آمار فروش، سفارش، موجودی انبار و مشتریان هنوز در این داشبورد نمایش داده نمی‌شود؛ رابط این گزارش‌ها در مرحله بعدی اتصال دارد.</div></section>
-        <section className="admin-card"><div className="admin-card-heading"><div><h3>ماژول‌های متصل</h3><p>قابلیت‌های پشتیبانی‌شده در بک‌اند فعلی</p></div><Gauge size={20}/></div><div className="admin-module-list"><div><span className="admin-module-dot success"/><b>احراز هویت و نشست مدیر</b><small>Sanctum</small></div><div><span className="admin-module-dot success"/><b>مدیریت محصولات</b><small>CRUD + pagination</small></div><div><span className="admin-module-dot success"/><b>دسته‌بندی‌ها</b><small>CRUD + tree</small></div><div><span className="admin-module-dot success"/><b>تنظیمات پنل</b><small>شخصی / سراسری</small></div><div><span className="admin-module-dot muted"/><b>سفارش، پرداخت و انبار</b><small>API موجود · رابط تکمیل نشده</small></div></div></section>
+        <section className="admin-card admin-live-card"><div className="admin-card-heading"><div><h3>وضعیت کاتالوگ</h3><p>خلاصه داده‌های واقعی دریافت‌شده از API</p></div><Database size={20}/></div><div className="admin-catalog-summary"><div><span>محصولات ویژه در صفحه جاری</span><b>{loading ? "—" : fa(featured)}</b></div><div><span>دسته‌بندی‌های فعال</span><b>{loading ? "—" : fa(flatten(categories).filter(row => row.item.is_active).length)}</b></div><div><span>وضعیت همگام‌سازی</span><b className="admin-status-ok">{loading ? "در حال دریافت" : "آخرین پاسخ API"}</b></div></div><div className="admin-module-note"><ShieldCheck size={16}/> آمار تفصیلی فروش و موجودی در نمای کلی نمایش داده نمی‌شود؛ مدیریت سفارش، رسید، انبار و مشتریان از منوی هر بخش در دسترس است.</div></section>
+        <section className="admin-card"><div className="admin-card-heading"><div><h3>ماژول‌های متصل</h3><p>قابلیت‌های پشتیبانی‌شده در بک‌اند فعلی</p></div><Gauge size={20}/></div><div className="admin-module-list"><div><span className="admin-module-dot success"/><b>احراز هویت و نشست مدیر</b><small>Worker session · HttpOnly · CSRF</small></div><div><span className="admin-module-dot success"/><b>مدیریت محصولات</b><small>CRUD + pagination</small></div><div><span className="admin-module-dot success"/><b>دسته‌بندی‌ها</b><small>CRUD + tree</small></div><div><span className="admin-module-dot success"/><b>تنظیمات پنل</b><small>شخصی / سراسری</small></div><div><span className="admin-module-dot success"/><b>سفارش‌ها و رسید پرداخت</b><small>API + مدیریت وضعیت و بررسی رسید</small></div><div><span className="admin-module-dot success"/><b>انبار و مشتریان</b><small>API + مدیریت از پنل</small></div></div></section>
       </div>
       <section className="admin-card admin-products-card"><div className="admin-card-heading"><div><h3>آخرین محصولات دریافتی</h3><p>نمایش داده‌های واقعی صفحه اول پاسخ محصولات</p></div><button className="admin-text-link" onClick={onProducts}>مدیریت همه محصولات <ChevronLeft size={14}/></button></div><ProductsTable rows={products.slice(0, 5)} onEdit={() => onProducts()} onArchive={() => onProducts()}/></section>
     </>}
