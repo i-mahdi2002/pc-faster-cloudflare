@@ -594,6 +594,42 @@ async function customerDataRoutes(request, env, path, url) {
 
 async function adminExtraRoutes(request, env, path, url) {
   const method=request.method;
+  if (path === "/admin/bootstrap" && method === "POST") {
+    if (!env.BOOTSTRAP_TOKEN) return json({ message: "راه‌اندازی اولیه مدیر روی این Worker پیکربندی نشده است." }, 503);
+    if (!await csrf(request, env)) return json({ message: "درخواست از نظر CSRF معتبر نیست." }, 419);
+    const supplied = request.headers.get("X-Admin-Bootstrap-Token") || "";
+    const expectedHash = await sha256(env.BOOTSTRAP_TOKEN);
+    const suppliedHash = await sha256(supplied);
+    if (expectedHash.length !== suppliedHash.length) return json({ message: "توکن راه‌اندازی معتبر نیست." }, 403);
+    let mismatch = 0;
+    for (let i=0;i<expectedHash.length;i++) mismatch |= expectedHash.charCodeAt(i) ^ suppliedHash.charCodeAt(i);
+    if (mismatch !== 0) return json({ message: "توکن راه‌اندازی معتبر نیست." }, 403);
+
+    const marker = await env.DB.prepare("SELECT value_json FROM store_settings WHERE key='admin_bootstrap_used'").first();
+    const admins = await env.DB.prepare("SELECT COUNT(*) AS total FROM users u JOIN role_user ru ON ru.user_id=u.id JOIN roles r ON r.id=ru.role_id WHERE r.slug='super-admin' AND u.deleted_at IS NULL").first();
+    if (marker || Number(admins?.total || 0) > 0) return json({ message: "راه‌اندازی مدیر اولیه قبلاً انجام شده است." }, 409);
+
+    const data = await bodyJson(request);
+    const name = String(data.name || "").trim();
+    const email = String(data.email || "").trim().toLowerCase();
+    const password = String(data.password || "");
+    if (name.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 16 || password.length > 200) {
+      return json({ message: "نام، ایمیل معتبر و رمز عبور حداقل ۱۶ کاراکتری الزامی است." }, 422);
+    }
+    const exists = await env.DB.prepare("SELECT id FROM users WHERE email=? COLLATE NOCASE").bind(email).first();
+    if (exists) return json({ message: "این ایمیل از قبل در دیتابیس وجود دارد؛ حساب موجود به‌صورت خودکار ارتقا داده نمی‌شود." }, 409);
+
+    const salt = randomToken(16), iterations = 150000;
+    const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+    const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: Uint8Array.from(salt.match(/.{2}/g), x => parseInt(x,16)), iterations, hash: "SHA-256" }, key, 256);
+    const hash = Array.from(new Uint8Array(bits), b => b.toString(16).padStart(2,"0")).join("");
+    const inserted = await env.DB.prepare("INSERT INTO users(name,email,password_hash,is_active) VALUES(?,?,?,1)").bind(name,email,"pbkdf2$"+iterations+"$"+salt+"$"+hash).run();
+    const userId = Number(inserted.meta.last_row_id);
+    await env.DB.prepare("INSERT INTO role_user(role_id,user_id) SELECT id,? FROM roles WHERE slug='super-admin'").bind(userId).run();
+    await env.DB.prepare("INSERT INTO store_settings(key,value_json,is_public) VALUES('admin_bootstrap_used','true',0)").run();
+    await audit(env,userId,"admin.bootstrap_completed","user",userId,request,null,{email});
+    return json({ success:true, user:{id:userId,name,email,role:"super-admin"}, message:"مدیر اصلی ایجاد شد. توکن راه‌اندازی اکنون برای همیشه غیرفعال است." },201);
+  }
   const gateFor=permission=>requirePermission(request,env,permission);
   const requireCsrf=async()=>await csrf(request,env);
   let gate,match,body;
