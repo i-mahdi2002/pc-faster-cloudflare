@@ -12,7 +12,7 @@ import { services } from "./services";
 import { gallery } from "./gallery";
 import { queryProducts } from "./products";
 
-import type { Category, ProductQuery, Product, HomepageSection, NavItem, Service, GalleryItem, FooterData } from "./types";
+import type { Category, ProductQuery, Product, HomepageSection, NavItem, FooterData } from "./types";
 
 let liveCategories: Category[] = [];
 let liveProducts: Product[] = [];
