@@ -50,10 +50,10 @@ function CatalogBootstrap() {
       if(!categoryResponse.ok||!productResponse.ok||!storefrontResponse.ok)throw new Error("دریافت اطلاعات فروشگاه از سرور ناموفق بود.");
       const categoryRows=await categoryResponse.json() as any[];
       const productPayload=await productResponse.json() as {data:any[]};
-      const storefront=await storefrontResponse.json() as {settings:Array<{key:string;value:any}>;shipping_methods:any[];pages:any[]};
+      const storefront=await storefrontResponse.json() as {settings:Array<{key:string;value:any}>;shipping_methods:any[];pages:any[];banners:any[]};
       const homepage=storefront.settings?.find(setting=>setting.key==="homepage_sections")?.value;
       setRemoteHomepageSections(Array.isArray(homepage)?homepage:[]);
-      setRemoteStorefront(Object.fromEntries((storefront.settings||[]).map(setting=>[setting.key,setting.value])),storefront.shipping_methods||[]);
+      setRemoteStorefront(Object.fromEntries((storefront.settings||[]).map(setting=>[setting.key,setting.value])),storefront.shipping_methods||[],storefront.banners||[]);
       setRemoteContentPages(storefront.pages||[]);
       const nextCategories:Category[]=categoryRows.map(row=>({id:String(row.slug),slug:String(row.slug),title:String(row.name),subtitle:row.description||undefined,image:row.image_path||"",icon:row.icon||undefined,href:"/category/"+row.slug}));
       const nextProducts:Product[]=(productPayload.data||[]).map(row=>{

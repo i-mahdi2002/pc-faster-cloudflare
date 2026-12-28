@@ -16,7 +16,8 @@ let liveContentPages: any[] = [];
 export function setRemoteContentPages(pages: any[]) { liveContentPages = pages; }
 let liveStorefrontSettings: Record<string, any> = {};
 let liveShippingMethods: Array<any> = [];
-export function setRemoteStorefront(settings: Record<string, any>, shippingMethods: Array<any>) { liveStorefrontSettings = settings; liveShippingMethods = shippingMethods; }
+let liveBanners: any[] = [];
+export function setRemoteStorefront(settings: Record<string, any>, shippingMethods: Array<any>, banners: any[] = []) { liveStorefrontSettings = settings; liveShippingMethods = shippingMethods; liveBanners = banners; }
 export function setRemoteHomepageSections(sections: HomepageSection[]) { liveHomepageSections = sections; }
 export function setRemoteCatalog(nextProducts: Product[], nextCategories: Category[]) {
   liveProducts = nextProducts;
@@ -29,6 +30,7 @@ export const dataProvider = {
   getSiteSettings: () => ({ ...siteSettings, ...(liveStorefrontSettings.store_profile || {}) }),
   getStorefrontSettings: () => liveStorefrontSettings,
   getShippingMethods: () => liveShippingMethods,
+  getBanners: () => liveBanners.filter(banner=>banner.is_active===1||banner.is_active===true),
   getNavigation: (): NavItem[] => [
     {id:"home",label:"خانه",href:"/"},
     {id:"shop",label:"فروشگاه",href:"/products",children:liveCategories.map(category=>({label:category.title,href:"/category/"+category.slug})),columns:[{title:"دسته‌بندی‌ها",href:"/products",links:liveCategories.map(category=>({label:category.title,href:"/category/"+category.slug}))}]},
