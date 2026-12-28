@@ -3,9 +3,8 @@ import { ShieldCheck, KeyRound, LoaderCircle, CheckCircle2 } from "lucide-react"
 import { Container } from "@/components/ui/primitives";
 import { Link } from "@/lib/router";
 
-// Owner setup is authenticated by a path-scoped Cloudflare Access app.
-// The API is called on its own protected hostname so the API Worker can inspect ctx.access.
-const API_ORIGIN = "https://pc-faster-store-preview-api.mmqb2002-04f.workers.dev";
+// The setup page and bootstrap API share the storefront origin so the
+// Cloudflare Access session cookie is always sent with the form submission.
 const OWNER_EMAIL = "mmqb2002@gmail.com";
 
 type ApiPayload = {
@@ -37,11 +36,11 @@ export function BootstrapPage() {
 
     setBusy(true);
     try {
-      // The API hostname is protected by the same Cloudflare Access app as this page.
-      // The API validates the Access audience and the signed-in owner email.
-      const response = await fetch(`${API_ORIGIN}/api/v1/admin/bootstrap`, {
+      // This same-origin path is protected by Cloudflare Access before it is
+      // forwarded through the storefront Worker service binding to the API.
+      const response = await fetch("/api/v1/admin/bootstrap", {
         method: "POST",
-        credentials: "include",
+        credentials: "same-origin",
         cache: "no-store",
         headers: { Accept: "application/json", "Content-Type": "application/json" },
         body: JSON.stringify({ name, email: OWNER_EMAIL, password }),
@@ -61,7 +60,13 @@ export function BootstrapPage() {
       setPassword("");
       setConfirm("");
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "راه‌اندازی حساب مالک ناموفق بود.");
+      setError(
+        reason instanceof TypeError && /fetch/i.test(reason.message)
+          ? "ارتباط امن با سرور برقرار نشد. صفحه را تازه‌سازی کنید و مطمئن شوید ورود Cloudflare Access هنوز فعال است."
+          : reason instanceof Error
+            ? reason.message
+            : "راه‌اندازی حساب مالک ناموفق بود."
+      );
     } finally {
       setBusy(false);
     }
