@@ -185,7 +185,7 @@ function encodeBase64Url(value) {
   const bytes = typeof value === "string" ? new TextEncoder().encode(value) : new Uint8Array(value);
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
+  return btoa(binary).replace(/=/g, "").split("+").join("-").split("/").join("_");
 }
 
 async function createAccessJwt(privateKey, header, claims) {
@@ -232,7 +232,7 @@ test("verifies Cloudflare Access JWT signature, issuer, audience and expiry", as
   assert.equal(await verifyAccessJwt(expired, jwks, now), null);
 
   const wrongEmail = await createAccessJwt(pair.privateKey, header, { ...baseClaims, email: "other@example.com" });
-  assert.equal((await verifyAccessJwt(wrongEmail, jwks, now))?.email, "other@example.com");
+  assert.equal(await verifyAccessJwt(wrongEmail, jwks, now), null);
 
   const tampered = validToken.slice(0, validToken.lastIndexOf(".") + 1) + encodeBase64Url(new Uint8Array(256).fill(7));
   assert.equal(await verifyAccessJwt(tampered, jwks, now), null);
