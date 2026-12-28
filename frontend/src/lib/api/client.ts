@@ -75,7 +75,7 @@ export type CategoryRecord = {
 export type ProductRecord = {
   id: number; category_id: number; brand_id: number | null; name: string; slug: string; sku: string;
   model: string | null; short_description: string | null; description: string | null; price_toman: number;
-  compare_at_price_toman: number | null; status: "draft" | "active" | "archived"; is_featured: boolean;
+  compare_at_price_toman: number | null; status: "draft" | "active" | "archived"; is_featured: boolean; is_demo: boolean;
   category?: CategoryRecord;
   images?: { id: number; path: string; alt: string | null; position: number; is_primary: boolean }[];
   variants?: { id: number; sku: string; name: string; attributes: Record<string, unknown> | null; price_delta_toman: number; is_active: boolean }[];
