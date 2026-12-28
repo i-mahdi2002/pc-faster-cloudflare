@@ -1,6 +1,6 @@
 # PC FASTER administrator panel
 
-The admin panel remains a separate protected route (`#/admin`) and retains the existing PC FASTER Admin Foundation styling. It does not share the public storefront header/footer.
+The admin panel is a separate protected route at `/admin` on the Cloudflare storefront. The legacy hash route `/#/admin` remains supported. It retains the existing PC FASTER Admin Foundation styling and does not share the public storefront header/footer.
 
 ## Server-side roles
 - `super-admin`
