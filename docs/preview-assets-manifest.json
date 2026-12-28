@@ -1,6 +1,6 @@
 {
   "/index.html": {
-    "hash": "5073ba1ede7150d7fc58726b38c4aae4",
+    "hash": "fe7ee05e35dacf5cd2fdd473be6cc07b",
     "size": 2402
   },
   "/assets/gs-rgb-desk-ns_hw-S8.jpg": {
@@ -227,16 +227,28 @@
     "hash": "18555e778a13a623043bac727d88ed71",
     "size": 86061
   },
-  "/assets/index-DKZk615N.js": {
-    "hash": "44c0e3fe1e9cb1e6bb04e18313825879",
-    "size": 261929
-  },
-  "/assets/index-BCeZOz4J.css": {
-    "hash": "11197f5d5fd4013ba340c9c26a7c6bd4",
-    "size": 109212
-  },
   "/assets/icons-vendor-DiCOTzt4.js": {
     "hash": "d77da633c6690fb5332f36aa66a4247c",
     "size": 28510
+  },
+  "/assets/AdminPage-Bfd-Ph_r.css": {
+    "hash": "930a570426dde23c026777e0fbf37830",
+    "size": 30698
+  },
+  "/assets/AdminPage-ebYt9lzM.js": {
+    "hash": "246ef4f95e49e26178b76021574da273",
+    "size": 72865
+  },
+  "/assets/BootstrapPage-D8oshf-4.js": {
+    "hash": "6ee77b7014115c4c5141aaac76067145",
+    "size": 5832
+  },
+  "/assets/index-1FDf3HYT.css": {
+    "hash": "f9cd800b20194fc4e3fbd972c2d5e518",
+    "size": 78600
+  },
+  "/assets/index-BkPY_DVb.js": {
+    "hash": "5927b6ef622f843c9f31664ff80c81b2",
+    "size": 185239
   }
 }
