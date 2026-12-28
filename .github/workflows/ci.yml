@@ -27,4 +27,15 @@ jobs:
       - name: TypeScript validation
         run: npm run typecheck
       - name: Production build
+        env:
+          VITE_API_BASE_URL: https://pc-faster-store-preview-api.mmqb2002-04f.workers.dev/api/v1
+          VITE_SANCTUM_CSRF_URL: https://pc-faster-store-preview-api.mmqb2002-04f.workers.dev/sanctum/csrf-cookie
         run: npm run build
+
+      - name: Upload Preview build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pc-faster-preview-dist
+          path: frontend/dist/
+          if-no-files-found: error
+          retention-days: 7
