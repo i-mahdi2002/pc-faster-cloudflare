@@ -80,16 +80,30 @@ function securityHeaders(headers) {
 }
 
 async function fetchStatic(request, env) {
-  let upstream = await env.ASSETS.fetch(request);
   const url = new URL(request.url);
+  let servedPath = url.pathname === "/" ? "/index.html" : url.pathname;
+  let upstream = await env.ASSETS.fetch(request);
   const isClientRoute = !/\.[a-z0-9]+$/i.test(url.pathname);
+
+  // Vite is a client-routed SPA. Only extensionless paths may fall back to
+  // index.html; asset paths must keep their real 404 response.
   if (upstream.status === 404 && isClientRoute) {
-    upstream = await env.ASSETS.fetch(new Request(new URL("/index.html", url), request));
+    servedPath = "/index.html";
+    upstream = await env.ASSETS.fetch(new Request(new URL(servedPath, url), request));
   }
+
+  const headers = securityHeaders(upstream.headers);
+  const expectedType = contentType(servedPath);
+  if (expectedType !== "application/octet-stream") {
+    // A stale or missing asset content-type can make browsers display source
+    // instead of rendering HTML or executing JavaScript and CSS.
+    headers.set("Content-Type", expectedType);
+  }
+
   return new Response(upstream.body, {
     status: upstream.status,
     statusText: upstream.statusText,
-    headers: securityHeaders(upstream.headers),
+    headers,
   });
 }
 
