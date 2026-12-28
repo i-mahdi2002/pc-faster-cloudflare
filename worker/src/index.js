@@ -648,6 +648,11 @@ async function adminExtraRoutes(request, env, path, url, ctx) {
   if (path === "/admin/bootstrap" && method === "POST") {
     // This route is protected by the PC FASTER Preview Owner Setup Access app.
     // The API is called directly on its own hostname so Cloudflare can populate ctx.access.
+    // Access authenticates the API hostname. Also require the exact storefront
+    // Origin so a third-party website cannot submit a cross-site bootstrap form.
+    if (request.headers.get("Origin") !== "https://pc-faster-storefront-preview.mmqb2002-04f.workers.dev") {
+      return json({ message: "مبدأ درخواست برای راه‌اندازی مالک مجاز نیست." }, 403);
+    }
     if (!ctx?.access || ctx.access.aud !== OWNER_SETUP_ACCESS_AUD) {
       return json({ message: "برای راه‌اندازی مالک، ابتدا با ایمیل مالک از Cloudflare Access وارد شوید." }, 403);
     }
@@ -658,7 +663,6 @@ async function adminExtraRoutes(request, env, path, url, ctx) {
     if (authenticatedEmail !== OWNER_SETUP_EMAIL) {
       return json({ message: "این حساب اجازه راه‌اندازی مالک PC FASTER را ندارد." }, 403);
     }
-    if (!await csrf(request, env)) return json({ message: "درخواست از نظر CSRF معتبر نیست. صفحه را تازه‌سازی کنید." }, 419);
 
     const data = await bodyJson(request);
     const name = String(data.name || "").trim();
