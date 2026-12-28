@@ -232,8 +232,12 @@ jobs:
               }));
               throw error;
             }
-            // The React shell is intentionally usable before public catalog data
-            // finishes loading; don't block this browser regression test on APIs.
+            // The shell paints immediately; wait only for the background catalog
+            // sync to finish so API latency and real response status are asserted.
+            await page.waitForFunction(
+              () => !document.body.innerText.includes("در حال همگام‌سازی اطلاعات فروشگاه"),
+              { timeout: 10000 }
+            );
 
             const diagnostics = await page.evaluate(() => ({
               title: document.title,
@@ -258,6 +262,10 @@ jobs:
 
             assert.ok(diagnostics.bodyText.trim().length > 100, "React storefront rendered no meaningful page content");
             assert.ok(!diagnostics.bodyText.includes("ارتباط با فروشگاه برقرار نشد"), "Storefront API bootstrap ended in an error state");
+            for (const requiredPath of ["/api/v1/categories", "/api/v1/products", "/api/v1/storefront"]) {
+              const apiResponse = responses.find(item => item.path === requiredPath && typeof item.status === "number");
+              assert.ok(apiResponse && apiResponse.status === 200, `Storefront API ${requiredPath} did not return HTTP 200: ${JSON.stringify(apiResponse)}`);
+            }
             assert.ok(mainAssets.some(asset => asset.url.endsWith(".js") && asset.status === 200 && /^text\/javascript/i.test(asset.contentType)), "Main JS did not load with JavaScript MIME");
             assert.ok(mainAssets.some(asset => asset.url.endsWith(".css") && asset.status === 200 && /^text\/css/i.test(asset.contentType)), "Main CSS did not load with CSS MIME");
             assert.deepEqual(pageErrors, [], "Browser runtime raised a page error");
