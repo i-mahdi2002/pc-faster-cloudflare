@@ -10,6 +10,7 @@ import {
   adminApi, ApiError, type BackendUser, type CategoryRecord, type Paginated, type ProductRecord,
 } from "@/lib/api/client";
 import "./admin.css";
+import { AdminDataModule } from "./AdminDataModule";
 
 type Section = "overview" | "products" | "categories" | "settings" | "orders" | "inventory" | "customers" | "reviews" | "discounts" | "content" | "analytics" | "admins";
 type Notice = { kind: "success" | "error" | "info"; text: string };
@@ -29,15 +30,15 @@ const inputClass = "admin-field";
 
 const NAV_GROUPS = [
   { title: "مدیریت فروشگاه", items: [
-    ["overview", "نمای کلی", LayoutDashboard, true], ["orders", "سفارش‌ها", ShoppingCart, false],
+    ["overview", "نمای کلی", LayoutDashboard, true], ["orders", "سفارش‌ها", ShoppingCart, true],
     ["products", "محصولات", Package, true], ["categories", "دسته‌بندی‌ها", FolderTree, true],
-    ["inventory", "انبار و موجودی", Boxes, false], ["customers", "مشتریان", Users, false],
+    ["inventory", "انبار و موجودی", Boxes, true], ["customers", "مشتریان", Users, true],
   ] },
   { title: "رشد و ارتباط", items: [
-    ["reviews", "دیدگاه‌ها و پرسش‌ها", MessageSquare, false], ["discounts", "تخفیف‌ها و کدها", Tag, false],
-    ["content", "محتوا و بنرها", Monitor, false], ["analytics", "گزارش‌ها و تحلیل", FileBarChart, false],
+    ["reviews", "دیدگاه‌ها و پرسش‌ها", MessageSquare, true], ["discounts", "تخفیف‌ها و کدها", Tag, true],
+    ["content", "محتوا و بنرها", Monitor, true], ["analytics", "گزارش‌ها و تحلیل", FileBarChart, true],
   ] },
-  { title: "سیستم", items: [["admins", "مدیران و دسترسی‌ها", ShieldCheck, false], ["settings", "تنظیمات پنل", Settings, true]] },
+  { title: "سیستم", items: [["admins", "مدیران و دسترسی‌ها", ShieldCheck, true], ["settings", "تنظیمات پنل", Settings, true]] },
 ] as const;
 
 function Login({ onLogin }: { onLogin: (user: BackendUser) => void }) {
@@ -203,8 +204,8 @@ function AdminWorkspace({ user, onLogout }: { user: BackendUser; onLogout: () =>
     finally { setSavingPreferences(false); }
   };
 
-  const supportedSection = section === "overview" || section === "products" || section === "categories" || section === "settings";
-  const unavailableText = "برای این ماژول در نسخه فعلی بک‌اند PC FASTER مسیر API تعریف نشده است. برای جلوگیری از نمایش داده ساختگی یا عملیات غیرواقعی، این بخش تا زمان ارائه API واقعی غیرفعال است.";
+  const extraSections = ["orders","inventory","customers","reviews","discounts","content","analytics","admins"] as const;
+  const supportedSection = section === "overview" || section === "products" || section === "categories" || section === "settings" || (extraSections as readonly string[]).includes(section);
 
   return <div dir="rtl" className={`admin-app ${sidebarOpen ? "" : "admin-compact-sidebar"}`}>
     <aside className={`admin-sidebar ${sidebarOpen ? "" : "is-collapsed"} ${mobileMenu ? "mobile-open" : ""}`}>
@@ -223,7 +224,8 @@ function AdminWorkspace({ user, onLogout }: { user: BackendUser; onLogout: () =>
         {section === "products" && (catalogAccess ? <ProductsSection products={products} categories={flatCategories.map(row => row.item)} total={productTotal} page={productPage} lastPage={productLastPage} loading={productsLoading} error={productError} query={query} onPage={setProductPage} onEdit={setProductEditor} onArchive={product => void archiveProduct(product)} onRefresh={() => void loadProducts(productQuery, productPage)}/> : <NoAccess/>) }
         {section === "categories" && (catalogAccess ? <CategoriesSection flat={flatCategories} loading={categoriesLoading} error={categoryError} query={categoryQuery} onQuery={setCategoryQuery} onEdit={setCategoryEditor} onDelete={category => void deleteCategory(category)} onRefresh={() => void loadCategories()}/> : <NoAccess/>) }
         {section === "settings" && (settingsAccess ? <SettingsSection preferences={preferences} globalPreferences={globalPreferences} scope={preferenceScope} loading={preferencesLoading} saving={savingPreferences} error={preferencesError} onScope={setPreferenceScope} onChange={updatePreference} onSave={() => void savePrefs()}/> : <NoAccess/>) }
-        {!supportedSection && <UnavailableSection title={activeTitle} description={unavailableText}/>}
+        {(extraSections as readonly string[]).includes(section) && <AdminDataModule section={section as typeof extraSections[number]} onNotice={showNotice}/>}
+        {!supportedSection && <UnavailableSection title={activeTitle} description="این بخش هنوز در نقشه پنل تعریف نشده است."/>}
 
         <footer className="admin-footer"><span>© PC FASTER · پنل مدیریت</span><span><ShieldCheck size={14}/> احراز هویت نشست‌محور · مجوز سمت سرور</span><button onClick={() => showNotice("info", "PC FASTER Admin · API v1")}>API v1</button></footer>
       </div>
