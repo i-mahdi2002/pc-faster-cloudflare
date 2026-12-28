@@ -15,6 +15,7 @@ const ShopPage = lazy(() => import("@/pages/ShopPage").then(module => ({ default
 const ProductPage = lazy(() => import("@/pages/ProductPage").then(module => ({ default: module.ProductPage })));
 const CartPage = lazy(() => import("@/pages/CartPage").then(module => ({ default: module.CartPage })));
 const CheckoutPage = lazy(() => import("@/pages/CartPage").then(module => ({ default: module.CheckoutPage })));
+const AccountPage = lazy(() => import("@/pages/AccountPage").then(module => ({ default: module.AccountPage })));
 const EditorialPage = lazy(() => import("@/pages/EditorialPage").then(module => ({ default: module.EditorialPage })));
 const ContentPage = lazy(() => import("@/pages/ContentPages").then(module => ({ default: module.ContentPage })));
 const AdminPage = lazy(() => import("@/admin/AdminPage").then(module => ({ default: module.AdminPage })));
