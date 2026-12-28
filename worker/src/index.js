@@ -728,7 +728,7 @@ async function adminExtraRoutes(request, env, path, url) {
       const [items,history,payments]=await Promise.all([
         env.DB.prepare("SELECT * FROM order_items WHERE order_id=? ORDER BY id").bind(id).all(),
         env.DB.prepare("SELECT * FROM order_status_history WHERE order_id=? ORDER BY id").bind(id).all(),
-        env.DB.prepare("SELECT id,gateway,transaction_id,status,amount_toman,created_at FROM payments WHERE order_id=? ORDER BY id DESC").bind(id).all()
+        env.DB.prepare("SELECT id,gateway,transaction_id,status,amount_toman,gateway_payload_json,created_at FROM payments WHERE order_id=? ORDER BY id DESC").bind(id).all()
       ]);
       return json({order,items:items.results||[],history:history.results||[],payments:payments.results||[]});
     }
