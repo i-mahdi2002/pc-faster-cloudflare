@@ -1,5 +1,9 @@
-# Deployed Worker source snapshot
+# Archived deployed Worker source snapshot
 
-These eight fragments are byte-preserving UTF-8/Unicode string segments exported from the currently deployed Cloudflare Worker `pc-faster-store-api` on 2026-12-28. The `assemble-worker-source.yml` workflow concatenates them in lexicographic order into `worker/src/index.js`. They contain source code only, not account secrets or environment bindings.
+These eight fragments are an immutable export of the Cloudflare Worker before the final dual-session CSRF hardening.
 
-Total JavaScript source length reported by the Cloudflare API: 79,181 UTF-16 code units.
+- The authoritative current source is `worker/src/index.js`.
+- The archive is retained for audit/forensic comparison only.
+- The manual assembly workflow writes the archive to `/tmp` and never overwrites the current Worker source.
+- Production and Preview currently use the updated source with dual-session CSRF validation.
+
