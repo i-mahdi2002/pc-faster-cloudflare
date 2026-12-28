@@ -27,7 +27,7 @@ export function CheckoutPage(){
  const [shippingCode,setShippingCode]=useState(()=>dataProvider.getShippingMethods()[0]?.code||"quote");
  const bankTransfer=dataProvider.getStorefrontSettings().bank_transfer||{};
  const bankReady=!!(bankTransfer.account_holder&&(bankTransfer.card_number||bankTransfer.iban));
- const items=useMemo(()=>Object.entries(cart).map(([lineId,quantity])=>{const parts=lineId.split("::");const p=dataProvider.getProduct(parts[0]);const variantId=parts[1];return p?{product_slug:p.slug,quantity,variant_id:variantId&&variantId!=="default"&&/^\d+$/.test(variantId)?Number(variantId):undefined,product:p}:null;}).filter(Boolean) as Array<{product_slug:string;quantity:number;variant_id?:number;product:Product}>,[cart]);
+ const items=useMemo(()=>Object.entries(cart).map(([lineId,quantity])=>{const parts=lineId.split("::");const p=dataProvider.getProduct(parts[0]);const variantId=parts[1],warrantyId=parts[2];return p?{product_slug:p.slug,quantity,variant_id:variantId&&variantId!=="default"&&/^\d+$/.test(variantId)?Number(variantId):undefined,warranty_code:warrantyId&&warrantyId!=="default"?warrantyId:undefined,product:p}:null;}).filter(Boolean) as Array<{product_slug:string;quantity:number;variant_id?:number;warranty_code?:string;product:Product}>,[cart]);
  useEffect(()=>{if(user)customerApi.addresses().then(r=>{setAddresses(r.data);setAddressId(r.data.find(a=>a.is_default)?.id||r.data[0]?.id||0);}).catch(e=>setError(e.message));},[user]);
  const submit=async(e:FormEvent)=>{e.preventDefault();setBusy(true);setError("");try{
   if(!user)throw new Error("برای ثبت سفارش ابتدا وارد حساب شوید.");
