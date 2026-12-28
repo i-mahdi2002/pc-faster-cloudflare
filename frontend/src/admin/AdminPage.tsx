@@ -161,7 +161,9 @@ function AdminWorkspace({ user, onLogout }: { user: BackendUser; onLogout: () =>
     else if (section === "products") void loadProducts(productQuery, productPage);
   }, [catalogAccess, section, productQuery, productPage, loadProducts]);
   useEffect(() => { if (catalogAccess && (section === "overview" || section === "categories")) void loadCategories(); }, [catalogAccess, section, loadCategories]);
-  useEffect(() => { if (settingsAccess && (section === "settings" || section === "overview")) void loadPreferences(); }, [settingsAccess, section, loadPreferences]);
+  // Preferences are loaded only when the settings section is opened. They are
+  // not required to render the overview and should not delay initial admin use.
+  useEffect(() => { if (settingsAccess && section === "settings") void loadPreferences(); }, [settingsAccess, section, loadPreferences]);
   useEffect(() => { if (section !== "products") return; const timer = window.setTimeout(() => { setProductPage(1); setProductQuery(query.trim()); }, 320); return () => window.clearTimeout(timer); }, [query, section]);
 
   const navigate = (next: Section) => { setSection(next); setMobileMenu(false); if (next !== "products") setQuery(""); if (next === "products") { setProductQuery(""); setProductPage(1); setQuery(""); } };
