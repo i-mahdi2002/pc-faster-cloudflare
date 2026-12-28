@@ -9,10 +9,12 @@
  * Once Workers Static Assets is enabled for this Worker, fetchStatic() can be
  * replaced by env.ASSETS.fetch(request) without changing frontend routes.
  */
+// Pin the static origin to the exact commit that contains the verified Vite build.
+// This prevents a mutable branch URL or an upstream CDN cache from mixing builds.
+const FRONTEND_BUILD = "28b5446cbcc8e9cf1ab47c437fe4f0614a329255";
 const FRONTEND_BASE =
-  "https://raw.githubusercontent.com/i-mahdi2002/pc-faster-cloudflare/cloudflare-development/frontend/dist";
-// Bump this value whenever the built index.html or static asset set changes.
-const FRONTEND_BUILD = "2026-12-28-script-fallback-1";
+  "https://raw.githubusercontent.com/i-mahdi2002/pc-faster-cloudflare/" +
+  FRONTEND_BUILD + "/frontend/dist";
 
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -142,20 +144,26 @@ async function fetchStatic(request, ctx) {
     });
   }
 
+  const isHtml = filePath.endsWith(".html");
   const headers = securityHeaders(upstream.headers);
   headers.set("Content-Type", contentType(filePath));
   headers.set(
     "Cache-Control",
     immutable
       ? "public, max-age=31536000, s-maxage=31536000, immutable"
-      : "public, max-age=60, s-maxage=300, stale-while-revalidate=600"
+      : isHtml
+        ? "no-store, max-age=0, must-revalidate"
+        : "public, max-age=60, s-maxage=300, stale-while-revalidate=600"
   );
 
   const response = new Response(request.method === "HEAD" ? null : upstream.body, {
     status: 200,
     headers,
   });
-  ctx.waitUntil(cache.put(cacheKey, response.clone()));
+
+  // HTML is deliberately never cached: every navigation must see the current
+  // bootstrap/fallback document. Hashed assets remain safely cacheable.
+  if (!isHtml) ctx.waitUntil(cache.put(cacheKey, response.clone()));
   return response;
 }
 
