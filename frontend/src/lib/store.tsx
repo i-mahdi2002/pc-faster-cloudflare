@@ -1,4 +1,7 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, useEffect, type ReactNode } from "react";
+import { customerApi } from "@/lib/api/client";
+import { dataProvider } from "@/data";
+import { useAuth } from "@/lib/auth";
 
 /**
  * Shopper state (cart / wishlist / compare / open panel).
@@ -42,6 +45,7 @@ const isStringList = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((item) => typeof item === "string");
 
 export function StoreProvider({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
   const [cart, setCart] = useState<Record<string, number>>(() => readStorage("pcfaster-cart", {}, isCart));
   const [wishlist, setWishlist] = useState<string[]>(() => readStorage("pcfaster-wishlist", [], isStringList));
   const [compare, setCompare] = useState<string[]>(() => readStorage("pcfaster-compare", [], isStringList));
@@ -51,6 +55,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => { writeStorage("pcfaster-cart", cart); }, [cart]);
   useEffect(() => { writeStorage("pcfaster-wishlist", wishlist); }, [wishlist]);
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    customerApi.wishlist().then(({ data }) => {
+      if (active) setWishlist(data.map((item) => String(item.id)));
+    }).catch(() => { /* Keep the local list available if the account service is temporarily unreachable. */ });
+    return () => { active = false; };
+  }, [user?.id]);
   useEffect(() => { writeStorage("pcfaster-compare", compare); }, [compare]);
   useEffect(() => () => { if (toastTimer.current) window.clearTimeout(toastTimer.current); }, []);
 
@@ -76,17 +88,23 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       return n;
     }),
     removeFromCart: (id) => setCart((c) => { const n = { ...c }; delete n[id]; return n; }),
-    toggleWishlist: (id) => setWishlist((w) => {
-      const has = w.includes(id); notify(has ? "از علاقه‌مندی‌ها حذف شد" : "به علاقه‌مندی‌ها اضافه شد");
-      return has ? w.filter((x) => x !== id) : [...w, id];
-    }),
+    toggleWishlist: (id) => {
+      const has = wishlist.includes(id);
+      setWishlist((w) => has ? w.filter((x) => x !== id) : [...w, id]);
+      notify(has ? "از علاقه‌مندی‌ها حذف شد" : "به علاقه‌مندی‌ها اضافه شد");
+      if (user) {
+        const product = dataProvider.getProduct(id);
+        const request = has ? customerApi.removeWishlist(Number(id)) : product ? customerApi.addWishlist(product.slug) : Promise.resolve();
+        void request.catch(() => notify("همگام‌سازی علاقه‌مندی‌ها با حساب کاربری ناموفق بود."));
+      }
+    },
     toggleCompare: (id) => setCompare((c) => {
       if (c.includes(id)) { notify("از مقایسه حذف شد"); return c.filter((x) => x !== id); }
       if (c.length >= 4) { notify("حداکثر ۴ محصول قابل مقایسه است"); return c; }
       notify("به مقایسه اضافه شد"); return [...c, id];
     }),
     clearCompare: () => setCompare([]),
-  }), [cart, wishlist, compare, panel, toast, notify]);
+  }), [cart, wishlist, compare, panel, toast, notify, user]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
