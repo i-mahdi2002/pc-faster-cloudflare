@@ -208,16 +208,32 @@ jobs:
             assert.match((response.headers()["content-disposition"] || "inline").toLowerCase(), /^inline/);
             assert.match(response.headers()["cache-control"] || "", /no-store/i);
             assert.equal(await page.evaluate(() => document.contentType), "text/html");
-            await page.waitForFunction(() => {
-              const root = document.querySelector("#root");
-              return !!root && root.children.length > 0 && !root.querySelector(".preload");
-            }, { timeout: 45000 });
-            // Catalog bootstrap deliberately shows a loading state while the public API is queried.
-            // Wait past its 12-second timeout so this test captures the resolved storefront or an error.
-            await page.waitForFunction(
-              () => !document.body.innerText.includes("در حال دریافت اطلاعات به‌روز فروشگاه"),
-              { timeout: 20000 }
-            );
+            try {
+              await page.waitForFunction(() => {
+                const root = document.querySelector("#root");
+                return !!root && root.children.length > 0 && !root.querySelector(".preload");
+              }, { timeout: 15000 });
+            } catch (error) {
+              const earlyDiagnostics = await page.evaluate(() => ({
+                title: document.title,
+                bodyText: document.body.innerText.slice(0, 1200),
+                rootHtml: document.querySelector("#root")?.innerHTML.slice(0, 2500) || "",
+                scriptSources: Array.from(document.scripts).map(script => script.src).filter(Boolean),
+                stylesheetLinks: Array.from(document.querySelectorAll('link[rel="stylesheet"]')).map(link => link.href),
+              }));
+              console.log("STOREFRONT_PRELOAD_FAILURE", JSON.stringify({
+                ...earlyDiagnostics,
+                pageErrors,
+                consoleMessages,
+                failedRequests,
+                responses,
+                mainAssets,
+                waitError: error instanceof Error ? error.message : String(error),
+              }));
+              throw error;
+            }
+            // The React shell is intentionally usable before public catalog data
+            // finishes loading; don't block this browser regression test on APIs.
 
             const diagnostics = await page.evaluate(() => ({
               title: document.title,
