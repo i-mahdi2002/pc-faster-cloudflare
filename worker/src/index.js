@@ -157,7 +157,7 @@ async function productBySlug(env, slug) {
     "(SELECT COALESCE(SUM(i.quantity-i.reserved_quantity),0) FROM inventories i WHERE i.product_id=p.id) AS stock_quantity," +
     "(SELECT json_group_array(json_object('id',x.id,'path',x.path,'alt',x.alt,'position',x.position,'is_primary',x.is_primary)) FROM (SELECT * FROM product_images WHERE product_id=p.id ORDER BY is_primary DESC,position) x) AS images_json," +
     "(SELECT json_group_array(json_object('id',v.id,'sku',v.sku,'name',v.name,'attributes',json(v.attributes_json),'price_delta_toman',v.price_delta_toman,'is_active',v.is_active)) FROM product_variants v WHERE v.product_id=p.id AND v.is_active=1) AS variants_json " +
-    "FROM products p LEFT JOIN categories c ON c.id=p.category_id LEFT JOIN brands b ON b.id=p.brand_id WHERE p.slug=? AND p.status='active' AND p.deleted_at IS NULL LIMIT 1"
+    "FROM products p LEFT JOIN categories c ON c.id=p.category_id LEFT JOIN brands b ON b.id=p.brand_id WHERE p.slug=? AND p.status='active' AND p.deleted_at IS NULL AND p.is_demo=0 LIMIT 1"
   ).bind(slug).first();
   return row ? normalizeProduct(row) : null;
 }
@@ -172,7 +172,7 @@ async function publicProducts(url, env) {
   const max = url.searchParams.get("max_price");
   const stock = url.searchParams.get("in_stock");
   const sale = url.searchParams.get("on_sale");
-  const where = ["p.status='active'", "p.deleted_at IS NULL", "c.is_active=1"];
+  const where = ["p.status='active'", "p.deleted_at IS NULL", "p.is_demo=0", "c.is_active=1"];
   const values = [];
   if (q) { where.push("(p.name LIKE ? OR p.model LIKE ? OR p.sku LIKE ? OR p.short_description LIKE ?)"); values.push("%"+q+"%","%"+q+"%","%"+q+"%","%"+q+"%"); }
   if (category) { where.push("(c.slug=? OR c.parent_id IN (SELECT id FROM categories WHERE slug=?))"); values.push(category,category); }
@@ -491,6 +491,27 @@ async function customerDataRoutes(request, env, path, url) {
     return new Response(null,{status:204});
   }
 
+  if (path.startsWith("/customer/orders/") && path.endsWith("/receipt") && method === "POST") {
+    if (!await csrf(request,env)) return json({message:"درخواست از نظر CSRF معتبر نیست."},419);
+    const orderId = Number(path.split("/")[3]);
+    const order = await env.DB.prepare("SELECT id FROM orders WHERE id=? AND user_id=?").bind(orderId,user.id).first();
+    if (!order) return json({message:"سفارش پیدا نشد."},404);
+    const payment = await env.DB.prepare("SELECT id,gateway FROM payments WHERE order_id=? ORDER BY id DESC LIMIT 1").bind(orderId).first();
+    if (!payment || payment.gateway !== "manual-transfer") return json({message:"این سفارش برای دریافت رسید بانکی تنظیم نشده است."},409);
+    const d = await bodyJson(request);
+    const fileName = String(d.file_name || "receipt").slice(0,160);
+    const contentType = String(d.content_type || "");
+    const encoded = String(d.receipt_base64 || "");
+    if (!["image/jpeg","image/png","image/webp"].includes(contentType) || !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded) || encoded.length < 16 || encoded.length > 700000) return json({message:"فرمت یا حجم تصویر رسید معتبر نیست."},422);
+    const fileSize = Math.floor(encoded.length * 3 / 4);
+    if (fileSize < 1 || fileSize > 524288) return json({message:"حجم تصویر رسید باید حداکثر ۵۱۲ کیلوبایت باشد."},422);
+    const existing = await env.DB.prepare("SELECT id FROM payment_receipts WHERE order_id=? AND payment_id=? AND user_id=? AND status='pending_review' ORDER BY id DESC LIMIT 1").bind(orderId,payment.id,user.id).first();
+    if (existing) await env.DB.prepare("DELETE FROM payment_receipts WHERE id=?").bind(existing.id).run();
+    const inserted = await env.DB.prepare("INSERT INTO payment_receipts(order_id,payment_id,user_id,file_name,content_type,file_size,receipt_base64,status) VALUES(?,?,?,?,?,?,?,'pending_review')").bind(orderId,payment.id,user.id,fileName,contentType,fileSize,encoded).run();
+    await env.DB.prepare("INSERT INTO notifications(user_id,title,body,kind) VALUES(?,?,?,'order')").bind(user.id,"رسید پرداخت دریافت شد","رسید سفارش شما ثبت شد و پس از بررسی مدیر نتیجه اعلام می‌شود.").run();
+    return json({success:true,receipt_id:Number(inserted.meta.last_row_id),message:"تصویر رسید ثبت شد و در انتظار بررسی مدیر است."},201);
+  }
+
   if (path === "/customer/orders" && method === "GET") {
     const page = Math.max(1,Number(url.searchParams.get("page") || 1));
     const perPage = Math.min(50,Math.max(1,Number(url.searchParams.get("per_page") || 10)));
@@ -576,7 +597,8 @@ async function customerDataRoutes(request, env, path, url) {
       statements.push(env.DB.prepare("UPDATE inventories SET reserved_quantity=reserved_quantity+?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(item.quantity,item.inventory.id));
       statements.push(env.DB.prepare("INSERT INTO stock_movements(inventory_id,user_id,movement_type,quantity,reference_type,reference_id,note) VALUES(?,?,'reserve',?,'order',?,?)").bind(item.inventory.id,user.id,item.quantity,orderId,"Order reservation "+orderNumber));
     }
-    statements.push(env.DB.prepare("INSERT INTO payments(order_id,gateway,transaction_id,status,amount_toman,gateway_payload_json) VALUES(?,'not-configured',NULL,'pending',?,?)").bind(orderId,total,JSON.stringify({reason:"Payment gateway is not configured"})));
+    const paymentGateway = d.payment_method === "manual_transfer" ? "manual-transfer" : "not-configured";
+    statements.push(env.DB.prepare("INSERT INTO payments(order_id,gateway,transaction_id,status,amount_toman,gateway_payload_json) VALUES(?,?,NULL,'pending',?,?)").bind(orderId,paymentGateway,total,JSON.stringify({reason:paymentGateway === "manual-transfer" ? "Awaiting customer bank transfer receipt review" : "Payment gateway is not configured"})));
     statements.push(env.DB.prepare("INSERT INTO order_status_history(order_id,user_id,from_status,to_status,note) VALUES(?,?,NULL,'awaiting_payment','Order created; awaiting payment gateway configuration')").bind(orderId,user.id));
     if (coupon) statements.push(env.DB.prepare("UPDATE coupons SET used_count=used_count+1 WHERE id=? AND (usage_limit IS NULL OR used_count<usage_limit)").bind(coupon.id));
     try {
@@ -588,7 +610,8 @@ async function customerDataRoutes(request, env, path, url) {
       return json({ message: "موجودی کالا در همین لحظه تغییر کرده است. سبد خرید را تازه‌سازی کنید." }, 409);
     }
     await env.DB.prepare("INSERT INTO notifications(user_id,title,body,kind) VALUES(?,?,?,'order')").bind(user.id,"سفارش شما ثبت شد","سفارش "+orderNumber+" ثبت شده و در انتظار پیکربندی درگاه پرداخت است.").run();
-    return json({ order:{id:orderId,order_number:orderNumber,status:"awaiting_payment",subtotal_toman:subtotal,discount_toman:discount,shipping_toman:shippingCost,total_toman:total}, payment:{status:"pending",gateway:"not-configured",message:"درگاه پرداخت هنوز پیکربندی نشده است؛ هیچ پرداختی انجام نشده."} },201);
+    const paymentMessage = paymentGateway === "manual-transfer" ? "سفارش ثبت شد؛ برای بررسی پرداخت، تصویر رسید واریز را ارسال کنید." : "درگاه پرداخت هنوز پیکربندی نشده است؛ هیچ پرداختی انجام نشده.";
+    return json({ order:{id:orderId,order_number:orderNumber,status:"awaiting_payment",subtotal_toman:subtotal,discount_toman:discount,shipping_toman:shippingCost,total_toman:total}, payment:{status:"pending",gateway:paymentGateway,message:paymentMessage} },201);
   }
 
   return null;
@@ -671,6 +694,35 @@ async function adminExtraRoutes(request, env, path, url) {
     }
   }
 
+  if(path.startsWith("/admin/orders/") && path.endsWith("/receipt") && method==="GET"){
+    gate=await gateFor("orders.manage");if(gate.error)return gate.error;
+    const receipt=await env.DB.prepare("SELECT id,order_id,payment_id,file_name,content_type,file_size,receipt_base64,status,review_note,created_at FROM payment_receipts WHERE order_id=? ORDER BY id DESC LIMIT 1").bind(Number(path.split("/")[3])).first();
+    if(!receipt)return json({message:"رسیدی برای این سفارش ثبت نشده است."},404);
+    return json({receipt});
+  }
+  if(path.startsWith("/admin/orders/") && path.endsWith("/receipt/review") && method==="POST"){
+    gate=await gateFor("orders.manage");if(gate.error)return gate.error;
+    if(!await requireCsrf())return json({message:"درخواست از نظر CSRF معتبر نیست."},419);
+    body=await bodyJson(request);
+    if(!["approved","rejected"].includes(body.status))return json({message:"وضعیت بررسی معتبر نیست."},422);
+    const orderId=Number(path.split("/")[3]);
+    const receipt=await env.DB.prepare("SELECT * FROM payment_receipts WHERE order_id=? ORDER BY id DESC LIMIT 1").bind(orderId).first();
+    if(!receipt)return json({message:"رسیدی برای این سفارش ثبت نشده است."},404);
+    if(receipt.status!=="pending_review")return json({message:"این رسید قبلاً بررسی شده است."},409);
+    const order=await env.DB.prepare("SELECT status,user_id FROM orders WHERE id=?").bind(orderId).first();
+    if(!order||["cancelled","refunded"].includes(order.status))return json({message:"وضعیت سفارش اجازه بررسی پرداخت را نمی‌دهد."},409);
+    const paymentStatus=body.status==="approved"?"successful":"failed";
+    const orderStatus=body.status==="approved"?"paid":"awaiting_payment";
+    await env.DB.batch([
+      env.DB.prepare("UPDATE payment_receipts SET status=?,review_note=?,reviewed_by=?,reviewed_at=? WHERE id=?").bind(body.status,String(body.note||"").slice(0,500),gate.user.id,new Date().toISOString(),receipt.id),
+      env.DB.prepare("UPDATE payments SET status=?,updated_at=? WHERE id=?").bind(paymentStatus,new Date().toISOString(),receipt.payment_id),
+      env.DB.prepare("UPDATE orders SET status=?,updated_at=? WHERE id=?").bind(orderStatus,new Date().toISOString(),orderId),
+      env.DB.prepare("INSERT INTO order_status_history(order_id,user_id,from_status,to_status,note) VALUES(?,?,?,?,?)").bind(orderId,gate.user.id,order.status,orderStatus,String(body.note||"بررسی رسید بانکی")),
+      env.DB.prepare("INSERT INTO notifications(user_id,title,body,kind) VALUES(?,?,?,'order')").bind(order.user_id,body.status==="approved"?"پرداخت تأیید شد":"رسید پرداخت نیاز به اصلاح دارد",String(body.note||(body.status==="approved"?"رسید پرداخت تأیید شد.":"لطفاً رسید معتبر دیگری ارسال کنید.")).slice(0,500))
+    ]);
+    await audit(env,gate.user.id,"payment_receipt."+body.status,"payment_receipt",receipt.id,request,receipt,{status:body.status,note:body.note||""});
+    return json({success:true,status:body.status,order_status:orderStatus});
+  }
   if(path==="/admin/orders"||/^\/admin\/orders\/\d+(?:\/status)?$/.test(path)){
     gate=await gateFor("orders.manage");if(gate.error)return gate.error;
     match=path.match(/^\/admin\/orders\/(\d+)(?:\/(status))?$/);const id=Number(match?.[1]||0);
@@ -699,6 +751,10 @@ async function adminExtraRoutes(request, env, path, url) {
       if(!allowed.includes(body.status))return json({message:"وضعیت سفارش معتبر نیست."},422);
       const before=await env.DB.prepare("SELECT status FROM orders WHERE id=?").bind(id).first();if(!before)return json({message:"سفارش پیدا نشد."},404);
       if(["cancelled","refunded"].includes(before.status))return json({message:"سفارش نهایی شده است."},409);
+      if(["processing","shipped","delivered"].includes(body.status)){
+        const payment=await env.DB.prepare("SELECT status FROM payments WHERE order_id=? ORDER BY id DESC LIMIT 1").bind(id).first();
+        if(!payment||payment.status!=="successful")return json({message:"تا زمان تأیید پرداخت، سفارش وارد مرحله پردازش یا ارسال نمی‌شود."},409);
+      }
       if(body.status==="paid"){
         const payment=await env.DB.prepare("SELECT id,status,gateway FROM payments WHERE order_id=? ORDER BY id DESC LIMIT 1").bind(id).first();
         if(!payment||payment.gateway==="not-configured"||payment.status!=="successful")return json({message:"بدون تأیید تراکنش معتبر درگاه، سفارش قابل علامت‌گذاری به‌عنوان پرداخت‌شده نیست."},409);

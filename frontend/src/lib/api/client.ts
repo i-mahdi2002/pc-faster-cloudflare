@@ -101,3 +101,42 @@ export const adminApi = {
   savePersonalPreferences: (preferences: Record<string, unknown>) => apiRequest<{ personal: Record<string, unknown> }>("/admin/preferences/personal", { method: "PUT", body: JSON.stringify({ preferences }) }),
   saveGlobalPreferences: (preferences: Record<string, unknown>) => apiRequest<{ global: Record<string, unknown> }>("/admin/preferences/global", { method: "PUT", body: JSON.stringify({ preferences }) }),
 };
+
+export type CustomerUser = {
+  id:number; name:string; email:string; phone:string|null; is_active:boolean;
+  first_name?:string|null; last_name?:string|null; birth_date?:string|null; marketing_opt_in?:number|boolean;
+};
+export type CustomerAddress = {
+  id:number; title:string; receiver:string; phone:string; province:string; city:string;
+  detail:string; postal_code:string; is_default:number|boolean;
+};
+export type CustomerNotice = { id:number; title:string; body:string; kind:string; read_at:string|null; created_at:string; unread:boolean };
+export type CustomerOrder = {
+  id:number; order_number:string; status:string; subtotal_toman:number; discount_toman:number;
+  shipping_toman:number; total_toman:number; created_at:string;
+};
+export type CustomerOrderDetail = {
+  order:CustomerOrder & {customer_name:string;customer_phone:string;shipping_snapshot_json:string;note:string|null};
+  items:Array<{id:number;product_name:string;sku:string;quantity:number;unit_price_toman:number;line_total_toman:number;product_snapshot_json:string}>;
+  history:Array<{from_status:string|null;to_status:string;note:string|null;created_at:string}>;
+  payments:Array<{id:number;gateway:string;transaction_id:string|null;status:string;amount_toman:number;created_at:string}>;
+};
+export const customerApi = {
+  register:(name:string,email:string,password:string)=>apiRequest<{user:CustomerUser}>("/customer/register",{method:"POST",body:JSON.stringify({name,email,password})}),
+  login:(identity:string,password:string)=>apiRequest<{user:CustomerUser}>("/customer/login",{method:"POST",body:JSON.stringify({identity,password})}),
+  me:()=>apiRequest<{user:CustomerUser}>("/customer/me"),
+  logout:()=>apiRequest<void>("/customer/logout",{method:"POST"}),
+  updateProfile:(data:Partial<CustomerUser>)=>apiRequest<{user:CustomerUser}>("/customer/profile",{method:"PUT",body:JSON.stringify(data)}),
+  addresses:()=>apiRequest<{data:CustomerAddress[]}>("/customer/addresses"),
+  createAddress:(data:Omit<CustomerAddress,"id">)=>apiRequest<{address:CustomerAddress}>("/customer/addresses",{method:"POST",body:JSON.stringify(data)}),
+  updateAddress:(id:number,data:Partial<CustomerAddress>)=>apiRequest<{success:boolean}>("/customer/addresses/"+id,{method:"PUT",body:JSON.stringify(data)}),
+  deleteAddress:(id:number)=>apiRequest<void>("/customer/addresses/"+id,{method:"DELETE"}),
+  setDefaultAddress:(id:number)=>apiRequest<{success:boolean}>("/customer/addresses/"+id+"/default",{method:"POST"}),
+  notifications:()=>apiRequest<{data:CustomerNotice[]}>("/customer/notifications"),
+  markNotificationRead:(id:number)=>apiRequest<{success:boolean}>("/customer/notifications/"+id+"/read",{method:"POST"}),
+  markAllNotificationsRead:()=>apiRequest<{success:boolean}>("/customer/notifications/read-all",{method:"POST"}),
+  orders:(page=1)=>apiRequest<Paginated<CustomerOrder>>("/customer/orders?page="+page+"&per_page=20"),
+  order:(id:number)=>apiRequest<CustomerOrderDetail>("/customer/orders/"+id),
+  createOrder:(data:{items:Array<{product_slug:string;quantity:number;variant_id?:number;warranty_code?:string}>;address_id:number;shipping_method?:string;coupon_code?:string;note?:string;payment_method?:"manual_transfer"|"gateway"})=>apiRequest<{order:CustomerOrder;payment:{status:string;gateway:string;message:string}}>("/customer/orders",{method:"POST",body:JSON.stringify(data)}),
+  uploadReceipt:(orderId:number,data:{file_name:string;content_type:string;receipt_base64:string})=>apiRequest<{success:boolean;receipt_id:number;message:string}>("/customer/orders/"+orderId+"/receipt",{method:"POST",body:JSON.stringify(data)}),
+};

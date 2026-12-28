@@ -13,6 +13,13 @@ import { footer } from "./footer";
 import { homepageSections } from "./homepage-sections";
 import type { Category, ProductQuery, Product } from "./types";
 
+let liveCategories: Category[] = [];
+let liveProducts: Product[] = [];
+export function setRemoteCatalog(nextProducts: Product[], nextCategories: Category[]) {
+  liveProducts = nextProducts;
+  liveCategories = nextCategories;
+}
+
 export * from "./types";
 
 export const dataProvider = {
@@ -20,18 +27,18 @@ export const dataProvider = {
   getNavigation: () => navigation,
   getMobileQuickNav: () => mobileQuickNav,
   getFooter: () => footer,
-  getCategories: () => categories,
-  getCategory: (id: string): Category | undefined => categories.find((c) => c.id === id),
+  getCategories: () => liveCategories,
+  getCategory: (id: string): Category | undefined => liveCategories.find((c) => c.id === id || c.slug === id),
   getCategoryGroups: () => categoryGroups,
   getHomepageSections: () => [...homepageSections].filter((s) => s.visible).sort((a, b) => a.order - b.order),
-  getProducts: (q?: ProductQuery) => queryProducts(q, products),
-  getAllProducts: () => products,
-  getProduct: (idOrSlug: string): Product | undefined => products.find((p) => p.id === idOrSlug || p.slug === idOrSlug),
-  getRelated: (p: Product, limit = 8) => products.filter((x) => x.category === p.category && x.id !== p.id).slice(0, limit),
+  getProducts: (q?: ProductQuery) => queryProducts(q, liveProducts),
+  getAllProducts: () => liveProducts,
+  getProduct: (idOrSlug: string): Product | undefined => liveProducts.find((p) => p.id === idOrSlug || p.slug === idOrSlug),
+  getRelated: (p: Product, limit = 8) => liveProducts.filter((x) => x.category === p.category && x.id !== p.id).slice(0, limit),
   searchProducts: (term: string, limit = 6) => {
     const t = term.trim().toLowerCase();
     if (!t) return [];
-    return products.filter((p) => `${p.name} ${p.brand} ${p.model}`.toLowerCase().includes(t)).slice(0, limit);
+    return liveProducts.filter((p) => `${p.name} ${p.brand} ${p.model}`.toLowerCase().includes(t)).slice(0, limit);
   },
   getServices: (ids?: string[]) => (ids ? ids.map((i) => services.find((s) => s.id === i)).filter(Boolean) : services) as typeof services,
   getGallery: (ids?: string[]) => (ids ? ids.map((i) => gallery.find((g) => g.id === i)).filter(Boolean) : gallery) as typeof gallery,
