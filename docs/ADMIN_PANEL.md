@@ -1,23 +1,37 @@
-# پنل مدیریت PC FASTER
+# PC FASTER administrator panel
 
-پنل مدیریت یک برنامه محافظت‌شده در مسیر `#/admin` است و نباید با Header/Footer عمومی storefront ترکیب شود.
+The admin panel remains a separate protected route (`#/admin`) and retains the existing PC FASTER Admin Foundation styling. It does not share the public storefront header/footer.
 
-## نقش‌ها و Permissionها
-نقش‌های پایه: super-admin, catalog-manager, order-manager, inventory-manager, content-manager. نقش‌ها در DB تعریف شده‌اند و مجوز نهایی همیشه در Worker کنترل می‌شود.
+## Server-side roles
+- `super-admin`
+- `catalog-manager`
+- `order-manager`
+- `inventory-manager`
+- `content-manager`
 
-Permissionهای اصلی:
-- products.manage, categories.manage, brands.manage
-- orders.manage, payments.manage, inventory.manage
-- customers.manage, reviews.manage, discounts.manage
-- content.manage, reports.view, admins.manage, roles.manage
-- settings.manage_global
+## Permission identifiers
+`products.manage`, `categories.manage`, `brands.manage`, `orders.manage`, `payments.manage`, `inventory.manage`, `customers.manage`, `reviews.manage`, `discounts.manage`, `content.manage`, `reports.view`, `admins.manage`, `roles.manage`, `settings.manage_global`.
 
-## دامنه ماژول‌ها
-Overview, Products, Categories, Brands, Orders, Inventory, Customers, Reviews, Discounts, Content/Banners, Analytics/Reports, Admins/Roles, Settings.
+## Connected modules
+- Overview and current catalog-backed information.
+- Products: server-side list/search/create/update/archive.
+- Categories: server-side tree and CRUD.
+- Preferences: per-admin preferences and permission-gated global preferences.
+- Orders: list/detail/status changes; payment cannot be marked as successful without a verified successful gateway record.
+- Inventory: list and stock adjustment with movement logs.
+- Customers: list/detail and activation state.
+- Reviews: moderation status.
+- Discounts: coupon creation/list/deactivation.
+- Content: banner and page creation/listing.
+- Analytics: live database summary.
+- Administrators and roles: role assignment and permission inspection/update.
 
-## الزامات
-- صفحه‌بندی و جستجوی سروری برای فهرست‌ها.
-- تأیید کاربر برای عملیات مخرب و Audit Log برای تغییرات مدیریتی.
-- نمایش وضعیت واقعی Loading/Empty/Error.
-- هیچ آمار یا اطلاعات مالی ساختگی نمایش داده نشود.
-- ایجاد اولین Super Admin فقط از راه bootstrap یک‌بارمصرف و امن انجام شود.
+The Worker enforces each permission. Hiding a menu item is not an authorization boundary.
+
+## Initial administrator
+No admin user has been inserted. The first Super Administrator must be provisioned through a one-time bootstrap protected by a Worker secret. Do not use a fixed default password, a public README credential or the AI Agent identity by assumption.
+
+## Remaining UI scope
+- Product image upload, variant/warranty editing, brand editor, granular content editing and advanced reports require additional UI work.
+- R2 media upload cannot be enabled until R2 is activated.
+- Live authenticated panel acceptance testing requires the first admin account.
