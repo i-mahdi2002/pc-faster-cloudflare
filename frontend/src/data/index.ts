@@ -7,7 +7,7 @@ import { siteSettings } from "./site-settings";
 
 import { queryProducts } from "./products";
 
-import type { Category, ProductQuery, Product, HomepageSection } from "./types";
+import type { Category, ProductQuery, Product, HomepageSection, NavItem, Service, GalleryItem, FooterData } from "./types";
 
 let liveCategories: Category[] = [];
 let liveProducts: Product[] = [];
@@ -27,13 +27,13 @@ export const dataProvider = {
   getSiteSettings: () => ({ ...siteSettings, ...(liveStorefrontSettings.store_profile || {}) }),
   getStorefrontSettings: () => liveStorefrontSettings,
   getShippingMethods: () => liveShippingMethods,
-  getNavigation: () => [
+  getNavigation: (): NavItem[] => [
     {id:"home",label:"خانه",href:"/"},
     {id:"shop",label:"فروشگاه",href:"/products",children:liveCategories.map(category=>({label:category.title,href:"/category/"+category.slug})),columns:[{title:"دسته‌بندی‌ها",href:"/products",links:liveCategories.map(category=>({label:category.title,href:"/category/"+category.slug}))}]},
     {id:"account",label:"حساب کاربری",href:"/account"},
   ],
   getMobileQuickNav: () => [],
-  getFooter: () => ({about:liveStorefrontSettings.store_profile?.tagline||"فروشگاه قطعات و تجهیزات کامپیوتر PC FASTER",columns:[{title:"دسته‌بندی‌ها",links:liveCategories.map(category=>({label:category.title,href:"/category/"+category.slug}))},{title:"حساب کاربری",links:[{label:"ورود و ثبت‌نام",href:"/account"},{label:"پیگیری سفارش",href:"/account"},{label:"سبد خرید",href:"/cart"}]}],badges:[],legal:[],copyright:"© PC FASTER"}),
+  getFooter: (): FooterData => ({about:liveStorefrontSettings.store_profile?.tagline||"فروشگاه قطعات و تجهیزات کامپیوتر PC FASTER",columns:[{title:"دسته‌بندی‌ها",links:liveCategories.map(category=>({label:category.title,href:"/category/"+category.slug}))},{title:"حساب کاربری",links:[{label:"ورود و ثبت‌نام",href:"/account"},{label:"پیگیری سفارش",href:"/account"},{label:"سبد خرید",href:"/cart"}]}],badges:[],legal:[],copyright:"© PC FASTER"}),
   getCategories: () => liveCategories,
   getCategory: (id: string): Category | undefined => liveCategories.find((c) => c.id === id || c.slug === id),
   getCategoryGroups: () => [],
@@ -47,7 +47,7 @@ export const dataProvider = {
     if (!t) return [];
     return liveProducts.filter((p) => `${p.name} ${p.brand} ${p.model}`.toLowerCase().includes(t)).slice(0, limit);
   },
-  getServices: () => [],
-  getGallery: () => [],
+  getServices: (_ids?: string[]) => [] as Service[],
+  getGallery: (_ids?: string[]) => [] as GalleryItem[],
 };
 export type DataProvider = typeof dataProvider;
