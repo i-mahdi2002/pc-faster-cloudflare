@@ -66,9 +66,9 @@ export function ProductCard({ product: p, tone = "light", currency = "تومان
         <div className="mt-2 grid grid-cols-[1fr_auto] gap-2">
           <button
             disabled={out} onClick={() => addToCart(p.id)} title={out ? "ناموجود" : "افزودن به سبد خرید"}
-            className={cn("product-card-add commerce-cta flex min-h-10 min-w-0 items-center justify-center gap-1 rounded-xl px-1 py-2 text-[11px] font-bold transition disabled:cursor-not-allowed disabled:opacity-40")}
+            className={cn("product-card-add commerce-cta flex min-h-10 min-w-0 items-center justify-center gap-2 rounded-xl px-2 py-2 text-[12px] font-bold transition disabled:cursor-not-allowed disabled:opacity-40")}
           >
-            <span className="product-card-add-label">{out ? "ناموجود" : "افزودن"}</span> {!out && <ShoppingCart size={16} className="shrink-0" aria-hidden="true" />}
+            <ShoppingCart size={16} className="shrink-0" /> <span className="product-card-add-label">{out ? "ناموجود" : "افزودن به سبد"}</span>
           </button>
           <Link to={`/product/${p.id}`} className="flex items-center justify-center rounded-xl border border-paperline px-3 text-[11px] font-bold text-ink2 transition hover:border-accent hover:text-accent">مشاهده</Link>
         </div>
