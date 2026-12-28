@@ -5,6 +5,9 @@
  */
 import { siteSettings } from "./site-settings";
 import { homepageSections } from "./homepage-sections";
+import { navigation, mobileQuickNav } from "./navigation";
+import { categoryGroups } from "./categories";
+import { footer } from "./footer";
 import { services } from "./services";
 import { gallery } from "./gallery";
 import { queryProducts } from "./products";
@@ -33,16 +36,12 @@ export const dataProvider = {
   getStorefrontSettings: () => liveStorefrontSettings,
   getShippingMethods: () => liveShippingMethods,
   getBanners: () => liveBanners.filter(banner=>banner.is_active===1||banner.is_active===true),
-  getNavigation: (): NavItem[] => [
-    {id:"home",label:"خانه",href:"/"},
-    {id:"shop",label:"فروشگاه",href:"/products",children:liveCategories.map(category=>({label:category.title,href:"/category/"+category.slug})),columns:[{title:"دسته‌بندی‌ها",href:"/products",links:liveCategories.map(category=>({label:category.title,href:"/category/"+category.slug}))}]},
-    {id:"account",label:"حساب کاربری",href:"/account"},
-  ],
-  getMobileQuickNav: () => [],
-  getFooter: (): FooterData => ({about:liveStorefrontSettings.store_profile?.tagline||"فروشگاه قطعات و تجهیزات کامپیوتر PC FASTER",columns:[{title:"دسته‌بندی‌ها",links:liveCategories.map(category=>({label:category.title,href:"/category/"+category.slug}))},{title:"حساب کاربری",links:[{label:"ورود و ثبت‌نام",href:"/account"},{label:"پیگیری سفارش",href:"/account"},{label:"سبد خرید",href:"/cart"}]}],badges:[],legal:[],copyright:"© PC FASTER"}),
+  getNavigation: (): NavItem[] => navigation,
+  getMobileQuickNav: () => mobileQuickNav,
+  getFooter: (): FooterData => ({ ...footer, about: liveStorefrontSettings.store_profile?.tagline || footer.about }),
   getCategories: () => liveCategories,
   getCategory: (id: string): Category | undefined => liveCategories.find((c) => c.id === id || c.slug === id),
-  getCategoryGroups: () => [],
+  getCategoryGroups: () => categoryGroups,
   getHomepageSections: () => [...(liveHomepageSections.length ? liveHomepageSections : homepageSections)].filter((s) => s.visible).sort((a, b) => a.order - b.order),
   getContentPages: () => liveContentPages.filter(page=>page.status==="published"),
   getProducts: (q?: ProductQuery) => queryProducts(q, liveProducts),
