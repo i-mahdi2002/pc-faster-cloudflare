@@ -1,6 +1,6 @@
 {
   "/index.html": {
-    "hash": "39cefae27a72cac21895db123f80175d",
+    "hash": "5073ba1ede7150d7fc58726b38c4aae4",
     "size": 2402
   },
   "/assets/gs-rgb-desk-ns_hw-S8.jpg": {
@@ -83,14 +83,6 @@
     "hash": "6e74f5b095b6203b21512097d6e4cbb5",
     "size": 54132
   },
-  "/assets/index-DeHbsi50.js": {
-    "hash": "4d34df5421470e4320d71c20e64e875d",
-    "size": 261884
-  },
-  "/assets/icons-vendor-_c9yHC6k.js": {
-    "hash": "1a23fb030e5d0df74ac4a81728dc6e68",
-    "size": 28692
-  },
   "/assets/gpu-2-Kyuv0F_J.jpg": {
     "hash": "a23e4127adbda6c8b1e126142633be15",
     "size": 42195
@@ -130,10 +122,6 @@
   "/assets/mon-home-CgAMeR0f.jpg": {
     "hash": "adbce94a48218eb95832e7e15203c6bc",
     "size": 49274
-  },
-  "/assets/index-BC6RQDof.css": {
-    "hash": "d49095eeae7a3db3f28208f6a063d18d",
-    "size": 109153
   },
   "/assets/mouse-rgb-Dzmb5mje.jpg": {
     "hash": "d605dc6f57bf242eb62f6bdcf8aecd78",
@@ -238,5 +226,17 @@
   "/assets/mon-headset-Krt1cune.jpg": {
     "hash": "18555e778a13a623043bac727d88ed71",
     "size": 86061
+  },
+  "/assets/index-DKZk615N.js": {
+    "hash": "44c0e3fe1e9cb1e6bb04e18313825879",
+    "size": 261929
+  },
+  "/assets/index-BCeZOz4J.css": {
+    "hash": "11197f5d5fd4013ba340c9c26a7c6bd4",
+    "size": 109212
+  },
+  "/assets/icons-vendor-DiCOTzt4.js": {
+    "hash": "d77da633c6690fb5332f36aa66a4247c",
+    "size": 28510
   }
 }
