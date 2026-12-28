@@ -35,8 +35,16 @@ export const dataProvider = {
     const profile = liveStorefrontSettings.store_profile || {};
     return {
       ...siteSettings,
-      ...profile,
-      contact: { ...siteSettings.contact, ...(profile.contact || {}) },
+      name: profile.store_name || siteSettings.name,
+      tagline: profile.tagline || siteSettings.tagline,
+      contact: {
+        ...siteSettings.contact,
+        phones: profile.support_phone ? [profile.support_phone] : siteSettings.contact.phones,
+        whatsapp: profile.whatsapp || siteSettings.contact.whatsapp,
+        email: profile.support_email || siteSettings.contact.email,
+        address: profile.address || siteSettings.contact.address,
+        hours: profile.hours || siteSettings.contact.hours,
+      },
       social: Array.isArray(profile.social) ? profile.social : siteSettings.social,
       theme: { ...siteSettings.theme, ...(profile.theme || {}) },
     };
