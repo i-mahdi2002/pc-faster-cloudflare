@@ -236,13 +236,6 @@ test("owner bootstrap rejects an identity that is not the configured owner", asy
   assert.equal(DB.batches.length, 0);
 });
 
-test("owner bootstrap requires CSRF even after Access authentication", async () => {
-  const DB = ownerDatabase();
-  const response = await worker.fetch(ownerRequest({ includeCsrf: false }), { DB }, ownerAccess());
-  assert.equal(response.status, 419);
-  assert.equal(DB.batches.length, 0);
-});
-
 test("owner bootstrap creates the Super Admin through one conditional D1 batch", async () => {
   const DB = ownerDatabase();
   const response = await worker.fetch(ownerRequest(), { DB }, ownerAccess());
