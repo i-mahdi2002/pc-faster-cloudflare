@@ -69,6 +69,41 @@ jobs:
             git -C .. push origin HEAD:cloudflare-development
           fi
 
+
+      - name: Preview MIME and SPA routing regression tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE="https://pc-faster-storefront-preview.mmqb2002-04f.workers.dev"
+          check_response() {
+            local route="$1" expected="$2" name="$3"
+            local headers body status content_type
+            headers="$(mktemp)"
+            body="$(mktemp)"
+            status="$(curl --retry 2 --retry-delay 2 --retry-all-errors -sS -L --max-redirs 5 -D "$headers" -o "$body" -w '%{http_code}' "$BASE$route")"
+            content_type="$(awk 'BEGIN{IGNORECASE=1} /^content-type:/ {sub(/^[^:]*:[[:space:]]*/, ""); gsub(/\r/, ""); value=$0} END{print value}' "$headers")"
+            echo "$name: HTTP $status; Content-Type: $content_type"
+            if [[ "$status" != "200" || ! "$content_type" == $expected ]]; then
+              echo "Expected HTTP 200 and Content-Type matching $expected for $route"
+              echo "Response preview:"
+              head -c 500 "$body" || true
+              echo
+              rm -f "$headers" "$body"
+              return 1
+            fi
+            printf '%s' "$body"
+            rm -f "$headers" "$body"
+          }
+          root_html="$(check_response "/" 'text/html*' 'Storefront root')"
+          grep -qi '<!doctype html>' <<<"$root_html"
+          route_html="$(check_response "/admin/setup" 'text/html*' 'Admin SPA route')"
+          grep -qi '<!doctype html>' <<<"$route_html"
+          js_path="$(grep -oE 'src="/assets/index-[^"]+\\.js"' <<<"$root_html" | head -n1 | cut -d '"' -f2)"
+          css_path="$(grep -oE 'href="/assets/index-[^"]+\\.css"' <<<"$root_html" | head -n1 | cut -d '"' -f2)"
+          test -n "$js_path" && test -n "$css_path"
+          check_response "$js_path" 'text/javascript*' 'Main JavaScript asset' >/dev/null
+          check_response "$css_path" 'text/css*' 'Main CSS asset' >/dev/null
+
       - name: Upload Preview build artifact
         uses: actions/upload-artifact@v4
         with:
