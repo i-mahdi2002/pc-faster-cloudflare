@@ -81,15 +81,15 @@ function securityHeaders(headers) {
 
 async function fetchStatic(request, env) {
   const url = new URL(request.url);
-  const isClientRoute = url.pathname === "/" || !/\.[a-z0-9]+$/i.test(url.pathname);
+  const isClientRoute = !/\.[a-z0-9]+$/i.test(url.pathname);
   const servedPath = isClientRoute ? "/index.html" : url.pathname;
 
-  // Explicitly map every extensionless navigation route to the SPA shell.
-  // Some Static Assets routing modes may return a 200 text/plain response for
-  // an unknown path, so relying only on a 404 fallback is not sufficient.
-  // Files with extensions (JS, CSS, images, fonts) retain their exact paths.
-  const assetRequest = isClientRoute
-    ? new Request(new URL(servedPath, url), request)
+  // Use the canonical root URL as the SPA shell. Cloudflare's default HTML
+  // handling redirects direct /index.html requests back to /, which would
+  // otherwise create a redirect loop when the Worker is first for navigation.
+  // Requests for hashed/static files keep their exact URLs for edge delivery.
+  const assetRequest = isClientRoute && url.pathname !== "/"
+    ? new Request(new URL("/", url), request)
     : request;
   const upstream = await env.ASSETS.fetch(assetRequest);
 
