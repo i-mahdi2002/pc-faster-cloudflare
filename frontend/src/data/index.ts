@@ -1,7 +1,7 @@
 /**
- * Central data provider — the ONLY module UI code should import data from.
- * Today: synchronous mock data. Later: swap implementations for `fetch('/api/...')` calls to the PHP backend
- * (keep the function names/return shapes; make them async + wrap in a React data hook/provider if needed).
+ * Central storefront data provider.
+ * CatalogBootstrap hydrates these collections from the Cloudflare Worker API.
+ * Public UI reads only the server-hydrated data; there is no local demo-catalog fallback.
  */
 import { siteSettings } from "./site-settings";
 
