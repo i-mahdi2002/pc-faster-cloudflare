@@ -132,7 +132,9 @@ function CatalogBootstrap() {
           const images = Array.isArray(row.images) ? row.images : [];
           const primary = images.find((image: any) => image.is_primary) || images[0];
           const compare = Number(row.compare_at_price_toman || 0);
-          const price = Number(row.price_toman || 0);
+          const salePrice = Number(row.price_toman || 0);
+          const hasDiscount = compare > salePrice;
+          const price = hasDiscount ? compare : salePrice;
           return {
             id: String(row.id),
             slug: String(row.slug),
@@ -143,17 +145,19 @@ function CatalogBootstrap() {
             image: String(primary?.path || ""),
             gallery: images.map((image: any) => String(image.path)),
             price,
-            discountPercent: compare > price && compare > 0 ? Math.round((compare - price) * 100 / compare) : 0,
+            salePrice: hasDiscount ? salePrice : undefined,
+            discountPercent: hasDiscount && compare > 0 ? Math.round((compare - salePrice) * 100 / compare) : 0,
             availability: Number(row.stock_quantity || 0) > 0 ? "in-stock" : "out-of-stock",
             tags: row.is_featured ? ["featured"] : [],
-            specs: [],
-            contentMode: "verified",
+            specs: Array.isArray(row.specs) ? row.specs.map((spec: any) => ({ label: String(spec.label || ""), value: String(spec.value || "") })) : [],
+            summary: String(row.short_description || row.description || ""),
+            contentMode: row.contentMode === "demo" ? "demo" : "verified",
             variants: (row.variants || []).map((variant: any) => ({
               id: String(variant.id),
               label: String(variant.name),
               kind: "edition",
               priceDelta: Number(variant.price_delta_toman || 0),
-              availability: "in-stock",
+              availability: Number(variant.stock_quantity || 0) > 0 ? "in-stock" : "out-of-stock",
               sku: variant.sku,
             })),
             warranties: (row.warranties || []).map((warranty: any) => ({
