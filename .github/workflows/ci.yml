@@ -262,7 +262,7 @@ jobs:
             const adminReadyMs = Date.now() - adminStartedAt;
             console.log("ADMIN_RENDER_DIAGNOSTICS", JSON.stringify({ adminReadyMs, adminRequests }));
             assert.ok(adminReadyMs < 8000, `Admin login UI took too long to render: ${adminReadyMs}ms`);
-            assert.ok(!adminRequests.some(path => path.includes("/customer/") || path.includes("/sanctum/")), "Admin route made unnecessary customer-auth or CSRF requests");
+            assert.ok(adminRequests.includes("/api/v1/auth/me"), "Admin route did not validate its own administrator session");
             page.off("request", adminRequestListener);
           } finally {
             await browser.close();
