@@ -12,6 +12,8 @@ import type { Category, ProductQuery, Product, HomepageSection, NavItem, Service
 let liveCategories: Category[] = [];
 let liveProducts: Product[] = [];
 let liveHomepageSections: HomepageSection[] = [];
+let liveContentPages: any[] = [];
+export function setRemoteContentPages(pages: any[]) { liveContentPages = pages; }
 let liveStorefrontSettings: Record<string, any> = {};
 let liveShippingMethods: Array<any> = [];
 export function setRemoteStorefront(settings: Record<string, any>, shippingMethods: Array<any>) { liveStorefrontSettings = settings; liveShippingMethods = shippingMethods; }
@@ -38,6 +40,7 @@ export const dataProvider = {
   getCategory: (id: string): Category | undefined => liveCategories.find((c) => c.id === id || c.slug === id),
   getCategoryGroups: () => [],
   getHomepageSections: () => [...liveHomepageSections].filter((s) => s.visible).sort((a, b) => a.order - b.order),
+  getContentPages: () => liveContentPages.filter(page=>page.status==="published"),
   getProducts: (q?: ProductQuery) => queryProducts(q, liveProducts),
   getAllProducts: () => liveProducts,
   getProduct: (idOrSlug: string): Product | undefined => liveProducts.find((p) => p.id === idOrSlug || p.slug === idOrSlug),

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { dataProvider, setRemoteCatalog, setRemoteHomepageSections, setRemoteStorefront } from "@/data";
+import { dataProvider, setRemoteCatalog, setRemoteHomepageSections, setRemoteStorefront, setRemoteContentPages } from "@/data";
 import type { Category, Product } from "@/data/types";
 import { RouterProvider, useRoute } from "@/lib/router";
 import { StoreProvider } from "@/lib/store";
@@ -54,6 +54,7 @@ function CatalogBootstrap() {
       const homepage=storefront.settings?.find(setting=>setting.key==="homepage_sections")?.value;
       setRemoteHomepageSections(Array.isArray(homepage)?homepage:[]);
       setRemoteStorefront(Object.fromEntries((storefront.settings||[]).map(setting=>[setting.key,setting.value])),storefront.shipping_methods||[]);
+      setRemoteContentPages(storefront.pages||[]);
       const nextCategories:Category[]=categoryRows.map(row=>({id:String(row.slug),slug:String(row.slug),title:String(row.name),subtitle:row.description||undefined,image:row.image_path||"",icon:row.icon||undefined,href:"/category/"+row.slug}));
       const nextProducts:Product[]=(productPayload.data||[]).map(row=>{
         const categorySlug=String(row.category?.slug||row.category_slug||row.category_id);
@@ -72,7 +73,7 @@ function CatalogBootstrap() {
       });
       if(active)setRemoteCatalog(nextProducts,nextCategories);
     }).catch(()=>{
-      if(active){setRemoteCatalog([],[]);setRemoteHomepageSections([]);setRemoteStorefront({},[]);}
+      if(active){setRemoteCatalog([],[]);setRemoteHomepageSections([]);setRemoteStorefront({},[]);setRemoteContentPages([]);}
     }).finally(()=>{if(active)setReady(true);});
     return()=>{active=false;};
   },[]);
