@@ -31,7 +31,7 @@ export function Footer() {
             <li className="flex gap-2"><Clock size={16} className="mt-1 shrink-0 text-accent2" />{s.contact.hours}</li>
           </ul>
           <div className="mt-5 flex gap-2">
-            {s.social.map((x) => (
+            {s.social.map((x: { id: string; href: string; label: string; icon: string }) => (
               <a key={x.id} href={x.href} aria-label={x.label} title={x.label} className="flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-bg2 text-highlight transition hover:border-accent hover:bg-accent hover:text-white"><Icon name={x.icon} size={18} /></a>
             ))}
           </div>
