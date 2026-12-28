@@ -53,5 +53,37 @@ export function FilterableProductGrid({ products }: { products: Product[] }) {
   return <section className="mt-5">
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e3e4ea] bg-white p-3"><div className="flex items-center gap-2 text-xs font-bold text-[#333]"><SlidersHorizontal size={15}/>مرتب‌سازی</div><div className="flex flex-wrap items-center gap-2">{[{id:"default",label:"مرتبط‌ترین"},{id:"cheap",label:"ارزان‌ترین"},{id:"expensive",label:"گران‌ترین"},{id:"discount",label:"بیشترین تخفیف"}].map(o=><button key={o.id} onClick={()=>setSort(o.id)} className={cn("rounded-lg px-3 py-2 text-[11px] transition",sort===o.id?"bg-[#f1edff] font-extrabold text-accent":"text-[#666] hover:bg-[#f5f5f7]")}>{o.label}</button>)}</div><span className="text-[11px] text-[#777]">{faNum(visible.length)} کالا</span></div>
     <div className="grid items-start gap-4 lg:grid-cols-[250px_minmax(0,1fr)]"><aside className="hidden rounded-xl border border-[#e5e5e9] bg-white px-4 lg:block"><div className="flex items-center justify-between border-b border-[#ececf0] py-4"><b className="text-sm text-[#252431]">فیلترها</b><button onClick={reset} className="text-[11px] font-bold text-[#ef4056]">حذف همه</button></div>{Filters}</aside><div className="min-w-0"><div className="mb-3 flex items-center justify-between text-xs text-[#666] lg:hidden"><button onClick={()=>setFiltersOpen(true)} className="flex items-center gap-2 rounded-lg border border-[#e3e4ea] bg-white px-3 py-2 font-bold"><SlidersHorizontal size={14}/> فیلتر محصولات {activeCount>0&&<span className="rounded-full bg-[#ef4056] px-1.5 text-white">{faNum(activeCount)}</span>}</button><button onClick={reset} className="font-bold text-[#ef4056]">پاک‌کردن فیلترها</button></div>{activeCount>0&&<div className="mb-3 flex flex-wrap items-center gap-2 text-[10px] text-[#555]">{brands.map(b=><button key={b} onClick={()=>setBrands(v=>v.filter(x=>x!==b))} className="rounded-full bg-white px-2.5 py-1 ring-1 ring-[#e5e5e9]">{b} <X size={10} className="inline"/></button>)}<button onClick={reset} className="font-bold text-[#ef4056]"><RotateCcw size={11} className="inline"/> پاک‌کردن همه</button></div>}{visible.length?<div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">{visible.map(p=><ProductCard key={p.id} product={p}/>)}</div>:<div className="rounded-xl border border-[#e3e4ea] bg-white p-10 text-center text-sm text-[#666]">محصولی با این فیلترها پیدا نشد.</div>}</div></div>
+    {filtersOpen && (
+      <>
+        <button
+          type="button"
+          className="fixed inset-0 z-[70] bg-black/50 backdrop-blur-sm lg:hidden"
+          aria-label="بستن فیلترها"
+          onClick={() => setFiltersOpen(false)}
+        />
+        <aside
+          role="dialog"
+          aria-modal="true"
+          aria-label="فیلتر محصولات"
+          className="fixed inset-y-0 right-0 z-[71] w-[min(88vw,360px)] overflow-y-auto bg-white px-4 pb-8 shadow-2xl lg:hidden"
+        >
+          <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[#ececf0] bg-white py-4">
+            <b className="text-sm text-[#252431]">فیلتر محصولات</b>
+            <button
+              type="button"
+              onClick={() => setFiltersOpen(false)}
+              aria-label="بستن"
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#e5e5e9] text-[#555]"
+            >
+              <X size={16}/>
+            </button>
+          </div>
+          <div className="flex items-center justify-end py-3">
+            <button onClick={reset} className="text-[11px] font-bold text-[#ef4056]">حذف همه</button>
+          </div>
+          {Filters}
+        </aside>
+      </>
+    )}
   </section>;
 }
