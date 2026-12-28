@@ -1,21 +1,10 @@
 /**
  * PC FASTER storefront gateway.
  *
- * The React source under frontend/src is kept unchanged. The Vite build is served
- * as independently cacheable files from the repository's generated dist/ tree.
- * API and CSRF requests are forwarded through the matching environment's service
- * binding, keeping browser requests same-origin.
- *
- * Once Workers Static Assets is enabled for this Worker, fetchStatic() can be
- * replaced by env.ASSETS.fetch(request) without changing frontend routes.
+ * The Vite build is bundled into this Worker version through Cloudflare Workers Static Assets.
+ * API and CSRF requests are forwarded through the matching Preview service binding,
+ * keeping browser requests same-origin.
  */
-// Pin the static origin to the exact commit that contains the verified Vite build.
-// This prevents a mutable branch URL or an upstream CDN cache from mixing builds.
-const FRONTEND_BUILD = "70f649b60ae8ba135d81ec2b250825747746143e";
-const FRONTEND_BASE =
-  "https://raw.githubusercontent.com/i-mahdi2002/pc-faster-cloudflare/" +
-  FRONTEND_BUILD + "/frontend/dist";
-
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -90,81 +79,13 @@ function securityHeaders(headers) {
   return next;
 }
 
-async function fetchStatic(request, ctx) {
-  const incoming = new URL(request.url);
-  let pathname;
-  try {
-    pathname = decodeURIComponent(incoming.pathname);
-  } catch {
-    return new Response("Bad Request", { status: 400 });
-  }
-
-  if (pathname.includes("\\") || pathname.includes("\0") ||
-      pathname.split("/").some(part => part === "." || part === "..")) {
-    return new Response("Bad Request", { status: 400 });
-  }
-
-  let filePath = pathname === "/" ? "/index.html" : pathname;
-  const hasExtension = /\.[a-z0-9]+$/i.test(filePath);
-  const immutable = filePath.startsWith("/assets/") && /-[A-Za-z0-9_-]{6,}\./.test(filePath);
-
-  // Ignore tracking/query parameters when caching the same static file.
-  const cacheUrl = new URL(filePath, incoming.origin);
-  cacheUrl.searchParams.set("__build", FRONTEND_BUILD);
-  const cacheKey = new Request(cacheUrl.toString(), { method: "GET" });
-  const cache = caches.default;
-  const cached = await cache.match(cacheKey);
-  if (cached) {
-    // Re-apply our response policy on cache hits as well. This also repairs
-    // older cached HTML that may still contain the upstream GitHub "sandbox" CSP.
-    return new Response(cached.body, {
-      status: cached.status,
-      statusText: cached.statusText,
-      headers: securityHeaders(cached.headers),
-    });
-  }
-
-  async function getFromOrigin(path) {
-    const target = FRONTEND_BASE + path.split("/").map((part, i) => i ? encodeURIComponent(part) : "").join("/");
-    return fetch(target, { headers: { Accept: "*/*" } });
-  }
-
-  let upstream = await getFromOrigin(filePath);
-
-  // Hash-based client-side routes and non-file navigation use the SPA shell.
-  if (!upstream.ok && !hasExtension && request.method !== "HEAD") {
-    filePath = "/index.html";
-    upstream = await getFromOrigin(filePath);
-  }
-
-  if (!upstream.ok) {
-    return new Response("PC FASTER asset not found.", {
-      status: upstream.status === 404 ? 404 : 502,
-      headers: { "Cache-Control": "no-store" },
-    });
-  }
-
-  const isHtml = filePath.endsWith(".html");
-  const headers = securityHeaders(upstream.headers);
-  headers.set("Content-Type", contentType(filePath));
-  headers.set(
-    "Cache-Control",
-    immutable
-      ? "public, max-age=31536000, s-maxage=31536000, immutable"
-      : isHtml
-        ? "no-store, max-age=0, must-revalidate"
-        : "public, max-age=60, s-maxage=300, stale-while-revalidate=600"
-  );
-
-  const response = new Response(request.method === "HEAD" ? null : upstream.body, {
-    status: 200,
-    headers,
+async function fetchStatic(request, env) {
+  const upstream = await env.ASSETS.fetch(request);
+  return new Response(upstream.body, {
+    status: upstream.status,
+    statusText: upstream.statusText,
+    headers: securityHeaders(upstream.headers),
   });
-
-  // HTML is deliberately never cached: every navigation must see the current
-  // bootstrap/fallback document. Hashed assets remain safely cacheable.
-  if (!isHtml) ctx.waitUntil(cache.put(cacheKey, response.clone()));
-  return response;
 }
 
 export default {
@@ -185,7 +106,7 @@ export default {
           storefront: "ok",
           api: probe.ok ? "ok" : "unhealthy",
           api_status: probe.status,
-          static_origin: "github-build-output",
+          static_origin: "worker-assets",
         }, probe.ok ? 200 : 503);
       } catch {
         return json({ storefront: "ok", api: "unreachable" }, 503);
@@ -212,7 +133,7 @@ export default {
     }
 
     try {
-      return await fetchStatic(request, ctx);
+      return await fetchStatic(request, env);
     } catch (error) {
       console.error(JSON.stringify({ service: "pc-faster-storefront", error: String(error) }));
       return new Response("PC FASTER storefront could not be reached.", {
