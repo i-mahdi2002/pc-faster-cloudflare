@@ -158,5 +158,45 @@
   "/assets/mouse-acer-CfuEslkx.jpg": {
     "hash": "ec5d69f5b36e2f3b6d3c5fd406be6a7f",
     "size": 67729
+  },
+  "/assets/mouse-headphones-qS3j1Bvp.jpg": {
+    "hash": "2d3fb90b579bd49ed8e50dec7bd8e074",
+    "size": 49360
+  },
+  "/assets/mouse-rgb-Dzmb5mje.jpg": {
+    "hash": "d605dc6f57bf242eb62f6bdcf8aecd78",
+    "size": 33919
+  },
+  "/assets/mousepad-hKcAaCgA.jpg": {
+    "hash": "d1a221d3a43f66af1fecd261c71c67e3",
+    "size": 46401
+  },
+  "/assets/ram-1-DXEbx0Gg.jpg": {
+    "hash": "88d40f0bedab1c5e9436a84d0e90b35b",
+    "size": 49149
+  },
+  "/assets/ram-2-CRa3eEtZ.jpg": {
+    "hash": "22443374084a78d0a44bc05d14835a2f",
+    "size": 20242
+  },
+  "/assets/react-vendor-6RWF-rzJ.js": {
+    "hash": "5448e80de65c13e1d559478c0e107907",
+    "size": 192347
+  },
+  "/assets/ssd-1-B2FBcVZd.jpg": {
+    "hash": "7ce701e3cbaa7eaf5491475c8208736c",
+    "size": 58249
+  },
+  "/assets/ssd-2-BF9N7DBY.jpg": {
+    "hash": "cf1989318d941f30c1f47354a83acd47",
+    "size": 18122
+  },
+  "/assets/sv-assembly-C_Ah98m1.jpg": {
+    "hash": "ec2f472ee0cb767579ed6aeb661ed72e",
+    "size": 42674
+  },
+  "/assets/sv-cpu-CHurUHpu.jpg": {
+    "hash": "71fdd1ece066f7d86d96ab9f97172351",
+    "size": 57325
   }
 }
