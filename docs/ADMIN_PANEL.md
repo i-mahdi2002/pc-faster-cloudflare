@@ -11,6 +11,8 @@ The migration uses the original panel from `i-mahdi2002/pc-faster` as its source
 
 The layout, styles, RTL structure, responsive behavior, menu, cards, tables, editors and modal patterns are kept from the source. Only misleading Laravel/Sanctum wording was adjusted to describe the Cloudflare Worker session and API accurately; no visual redesign was made.
 
+The source repository was checked for an alternate Blade dashboard as well: `backend/resources/views` contains only Laravel's default welcome view, and `backend-source/resources/views` is absent. The React files above are therefore the actual admin UI source in the legacy project; there is no separate Blade admin screen to copy.
+
 ## Authentication and authorization
 
 - Administrator sessions are issued by the API Worker and stored in the `pcf_session` HttpOnly cookie.
