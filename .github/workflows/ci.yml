@@ -247,23 +247,28 @@ jobs:
             assert.deepEqual(pageErrors, [], "Browser runtime raised a page error");
             console.log("Browser verified: HTML rendered, React replaced preload shell, JS/CSS loaded with correct MIME.");
 
+            // Use a clean browser context so late customer requests from the
+            // previous storefront page cannot be mistaken for admin requests.
+            const adminPage = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
             const adminRequests = [];
             const adminRequestListener = request => {
               if (request.url().includes("/api/")) adminRequests.push(new URL(request.url()).pathname);
             };
-            page.on("request", adminRequestListener);
+            adminPage.on("request", adminRequestListener);
             const adminStartedAt = Date.now();
-            const adminResponse = await page.goto("https://pc-faster-storefront-preview.mmqb2002-04f.workers.dev/admin", {
+            const adminResponse = await adminPage.goto("https://pc-faster-storefront-preview.mmqb2002-04f.workers.dev/admin", {
               waitUntil: "domcontentloaded",
               timeout: 30000,
             });
             assert.ok(adminResponse && adminResponse.status() === 200, "Admin route did not return HTTP 200");
-            await page.getByRole("heading", { name: "ورود به پنل مدیریت" }).waitFor({ timeout: 8000 });
+            await adminPage.getByRole("heading", { name: "ورود به پنل مدیریت" }).waitFor({ timeout: 8000 });
             const adminReadyMs = Date.now() - adminStartedAt;
             console.log("ADMIN_RENDER_DIAGNOSTICS", JSON.stringify({ adminReadyMs, adminRequests }));
             assert.ok(adminReadyMs < 8000, `Admin login UI took too long to render: ${adminReadyMs}ms`);
             assert.ok(adminRequests.includes("/api/v1/auth/me"), "Admin route did not validate its own administrator session");
-            page.off("request", adminRequestListener);
+            assert.ok(!adminRequests.some(path => path.includes("/customer/") || path.includes("/sanctum/")), "Admin route made unnecessary customer-auth or CSRF requests");
+            adminPage.off("request", adminRequestListener);
+            await adminPage.close();
           } finally {
             await browser.close();
           }
