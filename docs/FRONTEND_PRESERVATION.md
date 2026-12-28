@@ -1,31 +1,44 @@
-# Frontend preservation contract
+# Frontend preservation and migration boundary
 
-The original PC FASTER frontend is the design authority. No redesign or visual changes are allowed unless the user explicitly authorizes them.
+## Authority
 
-## Source preservation
+The original repository `i-mahdi2002/pc-faster` is the visual and interaction reference. The Cloudflare edition must retain its RTL layout, typography, colors, responsive composition, component order and established shopping interactions. Changes to data loading, API mapping, security, correctness and stale placeholder content are allowed; visual redesign is not.
 
-- `frontend/src/**` on `cloudflare-development` was compared with the original snapshot in `main`.
-- No frontend source file differences remain.
-- The only additional path under `frontend/ ` is the generated production artifact `frontend/dist/index.html`.
-- Original React pages, components, styles, local images, type definitions and data-provider source remain unchanged.
+## What changed during migration
 
-## Preserve
+The frontend was not left byte-for-byte unchanged. The following integration files were deliberately adapted for the Cloudflare Worker/D1 runtime:
 
-- RTL direction, component order, Hash Router and existing paths.
-- Brand palette, typography, Vazirmatn fonts, text scale, spacing and border radii.
-- Local images, product cards, gallery order, filters, animations and interactions.
-- Existing cart/account/admin layout and copy.
+- `frontend/src/App.tsx`: lazy routes, public catalog bootstrap, settings/banner/page hydration, timeout/error handling and pagination.
+- `frontend/src/data/index.ts`: server-hydrated catalog and storefront state.
+- `frontend/src/lib/api/client.ts`, `auth.tsx`, `store.tsx`: Worker API, customer/admin sessions and wishlist integration.
+- `frontend/src/admin/AdminPage.tsx`: Worker-backed product/category/preferences operations.
+- `frontend/src/pages/CartPage.tsx`, `ProductPage.tsx`, `ShopPage.tsx`: live product fields, price calculations and accurate catalog states.
+- `frontend/src/components/layout/Header.tsx`, `Footer.tsx`, `HomePage.tsx`: live store settings/banners and removal of known demo/placeholder content.
 
-## Hosting/API integration
+The main visual styling and CSS design tokens were not redesigned as part of this migration. Functional changes must continue to be checked against the original pages at both desktop and mobile widths.
 
-The Vite build uses same-origin `/api/v1`. The deployed storefront gateways forward `/api/*` and `/sanctum/*` to separate API Workers. This integration is implemented in the Cloudflare gateway, not by editing React pages/components.
+## Live data boundary
 
-The original local data provider remains active in the frontend. The public D1 APIs exist at the same origin, but dynamic catalog hydration was intentionally not added because it would require changing the frontend data layer.
+The public catalog is loaded from `/api/v1/categories` and paginated `/api/v1/products`. Store profile, bank-transfer settings, published homepage sections, active banners, published content pages and active shipping methods are provided by `/api/v1/storefront`.
 
-## TypeScript baseline
+Demo products are intentionally excluded from public endpoints. If the Preview database has no verified products or published homepage sections, the public UI must show an honest empty state rather than silently falling back to local demonstration data.
 
-The original source reports four TypeScript diagnostics in `AdminPage.tsx`, `SectionsA.tsx`, `FilterableProductGrid.tsx` and `store.tsx`. They are left visible and unchanged; CI treats the typecheck as a non-blocking diagnostic while requiring the Vite production build to complete.
+## Known static or incomplete content
 
-## Visual acceptance
+The migration is not yet a fully CMS-managed storefront:
 
-No claim of pixel-perfect browser verification is made until the site is opened and compared at mobile and desktop widths. Required pages: Header, Home, Shop, Product Detail, Cart, Checkout, Account and Admin.
+- Main navigation and mobile quick navigation still originate from local frontend definitions; D1 navigation rows are currently empty and a complete admin navigation editor/API is not implemented.
+- Footer text, legal links and footer columns remain local definitions. Contact data and social links are not shown unless configured.
+- Services and gallery source data are still local definitions; they must not be presented as verified services or completed customer projects without review and a management flow.
+- The admin UI currently exposes overview, products, categories and panel preferences. Other Worker API modules are not yet full admin screens.
+- The product editor does not yet manage uploaded images, technical attribute values, variants, warranties or inventory quantities.
+
+These items are tracked as incomplete and must not be described as fully manageable.
+
+## Validation
+
+The CI workflow runs Worker tests, Preview HTTP smoke tests, TypeScript checking, a Vite production build, asset/SPA checks and a browser test against the currently deployed Preview URL. The workflow currently does **not** deploy the newly built Worker or assets. A green build therefore does not prove that the latest source is live on Cloudflare. Verify the active Worker version and its source commit separately before calling a Preview fix deployed.
+
+## Acceptance rule
+
+Never claim the full migration is complete until the original store's public routes and interactions, every enabled admin module, authenticated writes, data persistence and the deployed Preview version have been tested. Production must remain separate from this branch and Preview environment.
