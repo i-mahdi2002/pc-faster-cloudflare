@@ -39,11 +39,20 @@ function Routes() {
 }
 
 function CatalogBootstrap() {
+  const { path } = useRoute();
+  const isAdminRoute = path === "/admin" || path.startsWith("/admin/");
   const [status, setStatus] = useState<"loading" | "error" | "ready">("loading");
   const [loadError, setLoadError] = useState("");
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    // Admin and first-owner setup must never depend on public storefront catalog availability.
+    if (isAdminRoute) {
+      setStatus("ready");
+      setLoadError("");
+      return;
+    }
+
     let active = true;
     const controller = new AbortController();
     // Never leave the whole storefront behind an endless loading screen.
@@ -169,7 +178,9 @@ function CatalogBootstrap() {
       window.clearTimeout(timeout);
       controller.abort();
     };
-  }, [attempt]);
+  }, [attempt, isAdminRoute]);
+
+  if (isAdminRoute) return <RoutesWithShell />;
 
   if (status === "loading") {
     return <div dir="rtl" className="grid min-h-[50vh] place-items-center text-sm text-muted">در حال دریافت اطلاعات به‌روز فروشگاه…</div>;
