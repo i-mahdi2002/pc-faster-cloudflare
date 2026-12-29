@@ -40,7 +40,9 @@ jobs:
           BASE="https://pc-faster-storefront-preview.mmqb2002-04f.workers.dev"
           curl --retry 3 --retry-delay 2 --retry-all-errors -fsS "$BASE/healthz" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d.get("storefront")=="ok" and d.get("api")=="ok", d'
           curl --retry 3 --retry-delay 2 --retry-all-errors -fsS "$BASE/api/v1/categories" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert isinstance(d,list), type(d)'
-          curl --retry 3 --retry-delay 2 --retry-all-errors -fsS "$BASE/api/v1/products?per_page=3" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert isinstance(d.get("data"),list), d'
+          curl --retry 3 --retry-delay 2 --retry-all-errors -fsS "$BASE/api/v1/products?per_page=60&page=1" | python3 -c 'import json,sys; d=json.load(sys.stdin); rows=d.get("data"); assert isinstance(rows,list) and len(rows)>0 and d.get("total",0)>0, d; assert any(p.get("contentMode")=="demo" and p.get("is_demo") for p in rows), d; assert any(int(p.get("price_toman") or 0)>0 for p in rows), d; assert any(isinstance(p.get("images"),list) and len(p["images"])>0 for p in rows), d'
+          curl --retry 3 --retry-delay 2 --retry-all-errors -fsS "$BASE/api/v1/products?q=RTX&per_page=10" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d.get("total",0)>0 and len(d.get("data",[]))>0, d'
+          curl --retry 3 --retry-delay 2 --retry-all-errors -fsS "$BASE/api/v1/products/gpu-rtx-a" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d.get("contentMode")=="demo" and d.get("is_demo") and d.get("price_toman",0)>0 and len(d.get("images",[]))>0, d'
           curl --retry 3 --retry-delay 2 --retry-all-errors -fsS "$BASE/api/v1/storefront" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert isinstance(d.get("settings"),list) and isinstance(d.get("shipping_methods"),list) and isinstance(d.get("banners"),list) and isinstance(d.get("pages"),list), d'
           access_headers="$(mktemp)"
           access_status="$(curl --max-redirs 0 -sS -D "$access_headers" -o /dev/null -w '%{http_code}' "$BASE/admin/setup" || true)"
