@@ -1,0 +1,28 @@
+# PC FASTER API Worker (D1-backed). Preview configuration only.
+#
+# Deploy ONLY with the explicit env flag:  npx wrangler deploy -c wrangler.api.toml --env preview
+# Never run a bare `wrangler deploy` in this folder: the top level intentionally has no
+# bindings, so it cannot reach a database.
+#
+# Before the first deploy, replace database_id with the UUID of the Preview D1 database
+# (pc-faster-store-preview-db). Deploy scripts refuse to run while the placeholder remains.
+# Secrets (none are required today) must be set with `wrangler secret put`, never written here.
+name = "pc-faster-store-api-unconfigured"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+
+[env.preview]
+name = "pc-faster-store-preview-api"
+
+[[env.preview.d1_databases]]
+binding = "DB"
+database_name = "pc-faster-store-preview-db"
+database_id = "REPLACE_WITH_PREVIEW_D1_DATABASE_ID"
+migrations_dir = "migrations"
+
+# Production: intentionally NOT defined here. A Production environment needs its own
+# database, its own reviewed config file and explicit owner approval. See docs/DEPLOYMENT.md.
+
+# R2 (receipt file storage) is not bound yet. Creating a bucket is a billable change that
+# requires owner approval; see docs/STORAGE.md for the planned binding.
