@@ -505,7 +505,7 @@ async function customerAuthRoutes(request, env, path) {
     if (!await csrf(request, env)) return json({ message: "درخواست از نظر CSRF معتبر نیست." }, 419);
     const d = await bodyJson(request), identity = String(d.identity || d.email || "").trim().toLowerCase(), password = String(d.password || "");
     if (!identity || !password || password.length > 200) return json({ message: "اطلاعات ورود معتبر نیست." }, 422);
-    const user = await env.DB.prepare("SELECT id,name,email,password_hash,is_active FROM users WHERE email=? COLLATE NOCASE AND deleted_at IS NULL").bind(identity).first();
+    const user = await env.DB.prepare("SELECT id,name,email,password_hash,is_active FROM users WHERE (email=? COLLATE NOCASE OR phone=?) AND deleted_at IS NULL").bind(identity,identity).first();
     let valid = false;
     if (user && toBool(user.is_active)) {
       const p = String(user.password_hash || "").split("$"), iterations = Number(p[1]);
