@@ -687,7 +687,51 @@ async function customerDataRoutes(request, env, path, url) {
   if (path === "/customer/orders" && method === "POST") {
     if (!await csrf(request,env)) return json({ message: "درخواست از نظر CSRF معتبر نیست." }, 419);
     const d = await bodyJson(request);
-    const paymentMethod = String(d.payment_method || "manual_receipt");
+    return createCustomerOrderIdempotent(request, env, user, d);
+  }
+
+  const receiptParts = path.split("/");
+  if (receiptParts[1] === "customer" && receiptParts[2] === "orders" && receiptParts[4] === "receipt" && receiptParts.length === 5 && method === "POST") {
+    if (!await csrf(request, env)) return json({ message: "درخواست از نظر CSRF معتبر نیست." }, 419);
+    const orderId = Number(receiptParts[3]);
+    const order = await env.DB.prepare("SELECT id,status FROM orders WHERE id=? AND user_id=?").bind(orderId,user.id).first();
+    if (!order) return json({ message: "سفارش پیدا نشد." }, 404);
+    if (!["awaiting_payment","pending"].includes(order.status)) return json({ message: "وضعیت سفارش اجازه ارسال رسید نمی‌دهد." }, 409);
+    const payment = await env.DB.prepare("SELECT id,status,gateway FROM payments WHERE order_id=? ORDER BY id DESC LIMIT 1").bind(orderId).first();
+    if (!payment || payment.gateway !== "manual_receipt" || payment.status === "successful") return json({ message: "این سفارش در انتظار رسید دستی نیست." }, 409);
+    const d = await bodyJson(request), mime=String(d.content_type||"").toLowerCase();
+    const allowed = ["image/jpeg","image/png","image/webp"];
+    const encoded = String(d.data_base64||"").replace(/^data:image\/(?:jpeg|png|webp);base64,/i,"").replace(/\s/g,"");
+    if (!allowed.includes(mime) || !encoded || encoded.length>720000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) return json({message:"فایل رسید باید JPG، PNG یا WebP و حداکثر ۵۲۰ کیلوبایت باشد."},422);
+    let bytes; try { const binary=atob(encoded); bytes=Uint8Array.from(binary,ch=>ch.charCodeAt(0)); } catch { return json({message:"محتوای تصویر معتبر نیست."},422); }
+    if (!bytes.length || bytes.length>524288) return json({message:"حجم تصویر بیش از حد مجاز است."},422);
+    const jpeg=bytes.length>3&&bytes[0]===255&&bytes[1]===216&&bytes[2]===255;
+    const png=bytes.length>8&&bytes[0]===137&&bytes[1]===80&&bytes[2]===78&&bytes[3]===71;
+    const webp=bytes.length>12&&String.fromCharCode(...bytes.slice(0,4))==="RIFF"&&String.fromCharCode(...bytes.slice(8,12))==="WEBP";
+    if (!(mime==="image/jpeg"&&jpeg) && !(mime==="image/png"&&png) && !(mime==="image/webp"&&webp)) return json({message:"نوع فایل با محتوای واقعی تصویر مطابقت ندارد."},422);
+    const fileName=String(d.file_name||"payment-receipt").replace(/[^a-zA-Z0-9._-]/g,"_").slice(0,100);
+    const saved=await env.DB.prepare("INSERT INTO payment_receipts(order_id,payment_id,user_id,file_name,content_type,file_size,receipt_base64,status) VALUES(?,?,?,?,?,?,?,'pending_review')").bind(orderId,payment.id,user.id,fileName,mime,bytes.length,encoded).run();
+    await env.DB.prepare("UPDATE payments SET gateway_payload_json=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(JSON.stringify({method:"manual_receipt",receipt_id:Number(saved.meta.last_row_id),file_name:fileName}),payment.id).run();
+    await env.DB.prepare("INSERT INTO notifications(user_id,title,body,kind) VALUES(?,?,?,'order')").bind(user.id,"رسید پرداخت دریافت شد","رسید سفارش "+orderId+" برای بررسی مدیر ارسال شد.").run();
+    return json({success:true,receipt:{id:Number(saved.meta.last_row_id),status:"pending_review",file_name:fileName,file_size:bytes.length},message:"رسید شما برای بررسی ارسال شد."},201);
+  }
+  if (receiptParts[1] === "customer" && receiptParts[2] === "orders" && receiptParts[4] === "receipt" && receiptParts.length === 6 && method === "GET") {
+    const orderId=Number(receiptParts[3]),receiptId=Number(receiptParts[5]);
+    const receipt=await env.DB.prepare("SELECT content_type,file_name,receipt_base64 FROM payment_receipts WHERE id=? AND order_id=? AND user_id=?").bind(receiptId,orderId,user.id).first();
+    if (!receipt) return json({message:"رسید پیدا نشد."},404);
+    const bytes=Uint8Array.from(atob(receipt.receipt_base64),ch=>ch.charCodeAt(0));
+    return new Response(bytes,{headers:{"Content-Type":receipt.content_type,"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}});
+  }
+
+  return null;
+}
+
+
+// Places a manual-receipt order. Pure order logic; the caller owns request validation
+// and idempotency. Returns a Response (201 on success, 4xx on business rejection).
+async function placeCustomerOrder(env, user, d) {
+  const paymentMethod = String(d.payment_method || "manual_receipt");
+  // (body moved verbatim from the route; see createCustomerOrderIdempotent)
     if (paymentMethod === "gateway") return json({ message: "درگاه پرداخت آنلاین هنوز پیکربندی نشده است. روش ارسال رسید را انتخاب کنید." }, 503);
     if (paymentMethod !== "manual_receipt") return json({ message: "روش پرداخت انتخاب‌شده معتبر نیست." }, 422);
     if (!Array.isArray(d.items) || !d.items.length || d.items.length > 30) return json({ message: "سبد خرید معتبر نیست." }, 422);
@@ -764,44 +808,44 @@ async function customerDataRoutes(request, env, path, url) {
     }
     await env.DB.prepare("INSERT INTO notifications(user_id,title,body,kind) VALUES(?,?,?,'order')").bind(user.id,"سفارش شما ثبت شد","سفارش "+orderNumber+" ثبت شده و در انتظار پیکربندی درگاه پرداخت است.").run();
     return json({ order:{id:orderId,order_number:orderNumber,status:"awaiting_payment",subtotal_toman:subtotal,discount_toman:discount,shipping_toman:shippingCost,total_toman:total}, payment:{status:"pending",gateway:"manual_receipt",receipt_required:true,message:"سفارش ثبت شد؛ تصویر رسید پرداخت را بارگذاری کنید."} },201);
-  }
-
-  const receiptParts = path.split("/");
-  if (receiptParts[1] === "customer" && receiptParts[2] === "orders" && receiptParts[4] === "receipt" && receiptParts.length === 5 && method === "POST") {
-    if (!await csrf(request, env)) return json({ message: "درخواست از نظر CSRF معتبر نیست." }, 419);
-    const orderId = Number(receiptParts[3]);
-    const order = await env.DB.prepare("SELECT id,status FROM orders WHERE id=? AND user_id=?").bind(orderId,user.id).first();
-    if (!order) return json({ message: "سفارش پیدا نشد." }, 404);
-    if (!["awaiting_payment","pending"].includes(order.status)) return json({ message: "وضعیت سفارش اجازه ارسال رسید نمی‌دهد." }, 409);
-    const payment = await env.DB.prepare("SELECT id,status,gateway FROM payments WHERE order_id=? ORDER BY id DESC LIMIT 1").bind(orderId).first();
-    if (!payment || payment.gateway !== "manual_receipt" || payment.status === "successful") return json({ message: "این سفارش در انتظار رسید دستی نیست." }, 409);
-    const d = await bodyJson(request), mime=String(d.content_type||"").toLowerCase();
-    const allowed = ["image/jpeg","image/png","image/webp"];
-    const encoded = String(d.data_base64||"").replace(/^data:image\/(?:jpeg|png|webp);base64,/i,"").replace(/\s/g,"");
-    if (!allowed.includes(mime) || !encoded || encoded.length>720000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) return json({message:"فایل رسید باید JPG، PNG یا WebP و حداکثر ۵۲۰ کیلوبایت باشد."},422);
-    let bytes; try { const binary=atob(encoded); bytes=Uint8Array.from(binary,ch=>ch.charCodeAt(0)); } catch { return json({message:"محتوای تصویر معتبر نیست."},422); }
-    if (!bytes.length || bytes.length>524288) return json({message:"حجم تصویر بیش از حد مجاز است."},422);
-    const jpeg=bytes.length>3&&bytes[0]===255&&bytes[1]===216&&bytes[2]===255;
-    const png=bytes.length>8&&bytes[0]===137&&bytes[1]===80&&bytes[2]===78&&bytes[3]===71;
-    const webp=bytes.length>12&&String.fromCharCode(...bytes.slice(0,4))==="RIFF"&&String.fromCharCode(...bytes.slice(8,12))==="WEBP";
-    if (!(mime==="image/jpeg"&&jpeg) && !(mime==="image/png"&&png) && !(mime==="image/webp"&&webp)) return json({message:"نوع فایل با محتوای واقعی تصویر مطابقت ندارد."},422);
-    const fileName=String(d.file_name||"payment-receipt").replace(/[^a-zA-Z0-9._-]/g,"_").slice(0,100);
-    const saved=await env.DB.prepare("INSERT INTO payment_receipts(order_id,payment_id,user_id,file_name,content_type,file_size,receipt_base64,status) VALUES(?,?,?,?,?,?,?,'pending_review')").bind(orderId,payment.id,user.id,fileName,mime,bytes.length,encoded).run();
-    await env.DB.prepare("UPDATE payments SET gateway_payload_json=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(JSON.stringify({method:"manual_receipt",receipt_id:Number(saved.meta.last_row_id),file_name:fileName}),payment.id).run();
-    await env.DB.prepare("INSERT INTO notifications(user_id,title,body,kind) VALUES(?,?,?,'order')").bind(user.id,"رسید پرداخت دریافت شد","رسید سفارش "+orderId+" برای بررسی مدیر ارسال شد.").run();
-    return json({success:true,receipt:{id:Number(saved.meta.last_row_id),status:"pending_review",file_name:fileName,file_size:bytes.length},message:"رسید شما برای بررسی ارسال شد."},201);
-  }
-  if (receiptParts[1] === "customer" && receiptParts[2] === "orders" && receiptParts[4] === "receipt" && receiptParts.length === 6 && method === "GET") {
-    const orderId=Number(receiptParts[3]),receiptId=Number(receiptParts[5]);
-    const receipt=await env.DB.prepare("SELECT content_type,file_name,receipt_base64 FROM payment_receipts WHERE id=? AND order_id=? AND user_id=?").bind(receiptId,orderId,user.id).first();
-    if (!receipt) return json({message:"رسید پیدا نشد."},404);
-    const bytes=Uint8Array.from(atob(receipt.receipt_base64),ch=>ch.charCodeAt(0));
-    return new Response(bytes,{headers:{"Content-Type":receipt.content_type,"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}});
-  }
-
-  return null;
 }
 
+// Idempotency-Key handling for POST /customer/orders. The header is OPTIONAL: requests
+// without it keep the original behaviour. With it, a retry with the same key and body
+// returns the stored 201 response instead of creating a second order.
+async function createCustomerOrderIdempotent(request, env, user, d) {
+  const key = request.headers.get("Idempotency-Key");
+  if (key === null) return placeCustomerOrder(env, user, d);
+  if (!/^[A-Za-z0-9_-]{8,128}$/.test(key)) return json({ message: "Idempotency-Key معتبر نیست." }, 422);
+  const requestHash = await sha256Hex(JSON.stringify(d));
+  const existing = await env.DB.prepare("SELECT request_hash,response_json FROM request_idempotency WHERE user_id=? AND idempotency_key=?").bind(user.id, key).first();
+  if (existing) {
+    if (existing.request_hash !== requestHash) return json({ message: "این Idempotency-Key قبلاً برای درخواست دیگری استفاده شده است." }, 422);
+    if (existing.response_json === null) return json({ message: "درخواست قبلی با همین کلید هنوز در حال پردازش است." }, 409);
+    return new Response(existing.response_json, { status: 201, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "Idempotent-Replayed": "true" } });
+  }
+  try {
+    // The UNIQUE(user_id, idempotency_key) constraint makes this claim race-safe.
+    await env.DB.prepare("INSERT INTO request_idempotency(user_id,idempotency_key,request_hash,response_json) VALUES(?,?,?,NULL)").bind(user.id, key, requestHash).run();
+  } catch {
+    return json({ message: "درخواست قبلی با همین کلید هنوز در حال پردازش است." }, 409);
+  }
+  // If placeCustomerOrder throws after committing, the claim is intentionally kept so a
+  // retry cannot create a duplicate order. Only definitive rejections release the claim.
+  const response = await placeCustomerOrder(env, user, d);
+  if (response.status === 201) {
+    const body = await response.clone().text();
+    await env.DB.prepare("UPDATE request_idempotency SET response_json=? WHERE user_id=? AND idempotency_key=?").bind(body, user.id, key).run();
+  } else {
+    await env.DB.prepare("DELETE FROM request_idempotency WHERE user_id=? AND idempotency_key=? AND response_json IS NULL").bind(user.id, key).run();
+  }
+  return response;
+}
+
+async function sha256Hex(text) {
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(bytes), x => x.toString(16).padStart(2, "0")).join("");
+}
 
 async function adminExtraRoutes(request, env, path, url, ctx) {
   const method=request.method;
@@ -1239,9 +1283,12 @@ async function adminExtraRoutes(request, env, path, url, ctx) {
       const order=await env.DB.prepare("SELECT status,user_id FROM orders WHERE id=?").bind(orderId).first();
       if(!order)return json({message:"سفارش پیدا نشد."},404);
       const note=String(d.note||"").slice(0,500);
+      // Claim the review first with a conditional write. Two admins racing on the same
+      // receipt cannot both pass: only the request that changes the row continues.
+      const claimed=await env.DB.prepare("UPDATE payment_receipts SET status=?,review_note=?,reviewed_by=?,reviewed_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND status='pending_review'").bind(d.status,note||null,gate.user.id,receiptId).run();
+      if(Number(claimed.meta?.changes||0)!==1)return json({message:"رسید هم‌زمان توسط مدیر دیگری بررسی شد."},409);
       if(d.status==="approved"){
         await env.DB.batch([
-          env.DB.prepare("UPDATE payment_receipts SET status='approved',review_note=?,reviewed_by=?,reviewed_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(note||null,gate.user.id,receiptId),
           env.DB.prepare("UPDATE payments SET status='successful',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND order_id=?").bind(receipt.payment_id,orderId),
           env.DB.prepare("UPDATE orders SET status='paid',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(orderId),
           env.DB.prepare("INSERT INTO order_status_history(order_id,user_id,from_status,to_status,note) VALUES(?,?,?,?,?)").bind(orderId,gate.user.id,order.status,"paid",note||"Manual receipt approved"),
@@ -1249,7 +1296,6 @@ async function adminExtraRoutes(request, env, path, url, ctx) {
         ]);
       }else{
         await env.DB.batch([
-          env.DB.prepare("UPDATE payment_receipts SET status='rejected',review_note=?,reviewed_by=?,reviewed_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(note||null,gate.user.id,receiptId),
           env.DB.prepare("INSERT INTO notifications(user_id,title,body,kind) VALUES(?,?,?,'order')").bind(order.user_id,"رسید پرداخت نیاز به اصلاح دارد",note||"رسید قابل تأیید نبود؛ لطفاً تصویر واضح‌تری ارسال کنید.")
         ]);
       }
