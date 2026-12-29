@@ -4,6 +4,11 @@ All notable changes. Preview-only unless stated. Production has not been changed
 
 ## Unreleased (branch `arena/77dc14a7-pc-faster-cloudflare`)
 
+### Changed
+- Customer login accepts the existing email flow and exact phone-number lookup; the registration contract still requires email.
+- `/login` resolves to the same customer account screen as `/account`.
+- Admin settings expose the existing authenticated password-change form for the signed-in owner.
+
 ### Added
 - `worker/migrations/0004_payment_receipts.sql`: creates the `payment_receipts` table the Worker already used (additive, re-runnable).
 - Optional `Idempotency-Key` on `POST /api/v1/customer/orders` backed by `request_idempotency`. Without the header, behaviour is unchanged.
