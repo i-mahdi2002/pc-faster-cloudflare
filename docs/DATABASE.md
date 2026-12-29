@@ -29,3 +29,20 @@ The same migration set is maintained across separate databases. Preview-only dem
 ## Audit snapshot (2026-12-29)
 
 Preview had 43 product rows, all demo; 16 active categories; 23 active brands; 43 image rows; zero attributes, attribute values, variants and warranties; 43 base inventory rows and zero variant inventory rows. No store profile/payment settings, active banners, published CMS pages, navigation rows or orders were present. This explains why the public catalogue and home page are empty by design.
+
+## Migration 0004 (payment receipts, additive)
+
+- `0004_payment_receipts.sql` creates `payment_receipts`, which the Worker already used but no migration had created. Before this, receipt upload and review failed with "no such table".
+- Only `CREATE TABLE IF NOT EXISTS` and `CREATE INDEX IF NOT EXISTS` are used, so the file is safe to re-run. No existing table or row is changed.
+- Foreign keys: `order_id` cascades on order delete (receipts follow their order). `payment_id`, `user_id` and `reviewed_by` use `SET NULL`, so audit rows are kept when a user or payment is removed.
+- Checks: content type limited to JPG/PNG/WebP, file size 1–524288 bytes, status limited to `pending_review|approved|rejected`.
+
+## Idempotency (`request_idempotency`)
+
+Used by `POST /api/v1/customer/orders` when an `Idempotency-Key` header is sent (8–128 chars, `[A-Za-z0-9_-]`). Table columns: `user_id`, `idempotency_key`, `request_hash` (SHA-256 of the JSON body), `response_json` (NULL while in progress). `UNIQUE(user_id, idempotency_key)` makes the claim race-safe. Rows are never deleted automatically; a future retention job needs approval.
+
+## Migration policy
+
+- Migrations are applied in filename order, once per database, and recorded in `schema_migrations`. Nothing in this repo runs them automatically.
+- Migration 0003 uses `ALTER TABLE ADD COLUMN`, which is **not** idempotent. Never re-run it.
+- Any migration that drops, renames, truncates or rewrites data needs explicit owner approval before it is written.

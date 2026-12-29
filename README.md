@@ -97,3 +97,8 @@ GitHub Actions runs Worker tests, Preview HTTP smoke tests, TypeScript typecheck
 - Never point Preview at Production D1.
 - Do not publish Preview test accounts, demo products or unverified content to Production.
 - Keep API tokens and Worker secrets in Cloudflare Secrets/GitHub Actions Secrets; never commit them.
+
+## Developer entry points
+
+- Start with `docs/AI_DEVELOPMENT_GUIDE.md` (rules, architecture, status).
+- Deployment steps: `docs/DEPLOYMENT.md`. Tests: `docs/TESTING.md`. Schema: `docs/DATABASE.md`.

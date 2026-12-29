@@ -53,3 +53,19 @@ This run predates the new local-build browser CI step. Run `52410458980` was que
 - Health: https://pc-faster-storefront-preview.mmqb2002-04f.workers.dev/healthz
 
 A passing local build test, a passing deployed Preview test and an activated Worker deployment are three separate facts. Report them separately.
+
+## Added in the reconstruction branch (real-database and integration tests)
+
+Run from `worker/`:
+
+```bash
+npm test     # node --test tests/*.test.mjs
+```
+
+- `tests/migrations.test.mjs` (4 tests): applies the migration files to an in-memory SQLite engine (`node:sqlite`, Node 22.13+). Checks column presence, additive behaviour with pre-existing rows, re-runnability of 0004, the receipt INSERT/UPDATE statements used by the Worker, CHECK constraints, and cascade delete.
+- `tests/commerce-integration.test.mjs` (7 tests): runs the real Worker (`src/index.js`) against the migrated SQLite database through `tests/helpers/d1-sqlite.mjs`, a D1-compatible adapter with transactional `batch()`. Covers registration, orders without a key (backward compatible), replay with the same key, key reuse with a different body (422), malformed key (422), claim release after an out-of-stock failure, receipt upload, admin approval, a second review (409), and content-sniffing rejection.
+- This harness is **not a mock of business logic**. It runs SQL against a real SQLite engine. It is still not Cloudflare D1 itself; D1-only behaviour must be checked on Preview.
+
+Mutation check (performed): disabling the Idempotency-Key branch makes 3 integration tests fail; restoring it returns all 7 to passing.
+
+Not yet covered: a true concurrent race on receipt approval (the conditional `UPDATE ... WHERE status='pending_review'` is in place, but the test is sequential), browser E2E on Preview, and admin UI flows beyond the API.

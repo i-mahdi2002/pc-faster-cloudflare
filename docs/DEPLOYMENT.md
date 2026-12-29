@@ -87,3 +87,33 @@ Source fixes have been committed to `cloudflare-development`, including explicit
 - Preserve the existing `ASSETS`, API service binding and SPA configuration.
 - Never point Preview at Production D1.
 - Production changes require a separate explicit request and acceptance gate.
+
+## Reproducible Cloudflare configuration (added in the reconstruction branch)
+
+Source of truth for the Workers is now in the repository:
+
+- `worker/wrangler.api.toml`: API Worker. Bindings: `DB` (D1 `pc-faster-store-preview-db`). The top level has **no bindings** on purpose.
+- `worker/wrangler.storefront.toml`: storefront gateway. Bindings: `ASSETS` (from `frontend/dist`, SPA fallback) and `API` (service binding to `pc-faster-store-preview-api`).
+- `worker/scripts/check-config.mjs`: refuses a Preview deploy while `REPLACE_WITH_*` placeholders remain, and refuses top-level bindings or non-Preview names.
+
+### Deploying Preview (manual; CI does not deploy yet)
+
+```bash
+cd worker
+npm ci
+# 1. Put the real Preview D1 UUID into wrangler.api.toml (database_id). Do NOT commit secrets.
+# 2. Apply migrations to PREVIEW only, in order (0001..0004). Check first with a dry run:
+npx wrangler d1 migrations list pc-faster-store-preview-db -c wrangler.api.toml --env preview --remote
+npx wrangler d1 migrations apply pc-faster-store-preview-db -c wrangler.api.toml --env preview --remote
+# 3. Deploy the API, then build the SPA and deploy the storefront:
+npm run deploy:api:preview
+cd ../frontend && VITE_API_BASE_URL=/api/v1 npm run build && cd ../worker
+npm run deploy:storefront:preview
+```
+
+Verify the Preview URL afterwards: `/healthz`, `/api/v1/storefront`, and that the Cloudflare version annotation matches the branch commit. Never run these commands with a Production name or Production database ID.
+
+### Not covered yet
+- Production configuration is intentionally absent. It needs its own reviewed file, its own D1 and explicit owner approval.
+- R2 bindings: see `docs/STORAGE.md`.
+- Secrets: none are required. Any future secret is set with `wrangler secret put` and never stored in Git.
