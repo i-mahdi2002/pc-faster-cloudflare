@@ -39,7 +39,7 @@ function Routes() {
   if (path === "/") return <HomePage />;
   if (path.startsWith("/product/")) return <Suspense fallback={<RoutePending />}><ProductPage /></Suspense>;
   if (path === "/cart") return <Suspense fallback={<RoutePending />}><CartPage /></Suspense>;
-  if (path === "/account") return <Suspense fallback={<RoutePending />}><AccountPage /></Suspense>;
+  if (path === "/account" || path === "/login") return <Suspense fallback={<RoutePending />}><AccountPage /></Suspense>;
   if (path === "/checkout") return <Suspense fallback={<RoutePending />}><CheckoutPage /></Suspense>;
   if (path === "/products" || path === "/shop" || path.startsWith("/category/")) return <Suspense fallback={<RoutePending />}><ShopPage /></Suspense>;
   if (["/gaming-pcs", "/workstations"].includes(path)) return <Suspense fallback={<RoutePending />}><EditorialPage /></Suspense>;
