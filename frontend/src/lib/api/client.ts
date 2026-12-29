@@ -147,6 +147,6 @@ export const customerApi = {
   removeWishlist:(productId:number)=>apiRequest<void>("/customer/wishlist/"+productId,{method:"DELETE"}),
   orders:(page=1)=>apiRequest<Paginated<CustomerOrder>>("/customer/orders?page="+page+"&per_page=20"),
   order:(id:number)=>apiRequest<CustomerOrderDetail>("/customer/orders/"+id),
-  createOrder:(data:{items:Array<{product_slug:string;quantity:number;variant_id?:number;warranty_code?:string}>;address_id:number;shipping_method?:string;coupon_code?:string;note?:string;payment_method?:"manual_receipt"|"gateway"})=>apiRequest<{order:CustomerOrder;payment:{status:string;gateway:string;message:string}}>("/customer/orders",{method:"POST",body:JSON.stringify(data)}),
+  createOrder:(data:{items:Array<{product_slug:string;quantity:number;variant_id?:number;warranty_code?:string}>;address_id:number;shipping_method?:string;coupon_code?:string;note?:string;payment_method?:"manual_receipt"|"gateway"},idempotencyKey?:string)=>apiRequest<{order:CustomerOrder;payment:{status:string;gateway:string;message:string}}>("/customer/orders",{method:"POST",body:JSON.stringify(data),headers:idempotencyKey?{"Idempotency-Key":idempotencyKey}:undefined}),
   uploadReceipt:(orderId:number,data:{file_name:string;content_type:string;data_base64:string})=>apiRequest<{success:boolean;receipt_id:number;message:string}>("/customer/orders/"+orderId+"/receipt",{method:"POST",body:JSON.stringify(data)}),
 };

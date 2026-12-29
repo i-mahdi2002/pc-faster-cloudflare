@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect, type FormEvent } from "react";
+import { useMemo, useState, useEffect, useRef, type FormEvent } from "react";
 import { Minus, Plus, Trash2, ShoppingBag, ArrowLeft, LoaderCircle } from "lucide-react";
 import { dataProvider } from "@/data";
 import type { Product } from "@/data/types";
@@ -8,6 +8,11 @@ import { Link } from "@/lib/router";
 import { Container, Img } from "@/components/ui/primitives";
 import { faNum, finalPrice } from "@/lib/format";
 import { customerApi, type CustomerAddress } from "@/lib/api/client";
+
+function newIdempotencyKey(): string {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b: number) => b.toString(16).padStart(2, "0")).join("");
+}
 
 export function CartPage() {
  const {cart,setQty,removeFromCart}=useStore();
@@ -19,6 +24,7 @@ export function CartPage() {
 }
 
 export function CheckoutPage(){
+  const checkoutAttempt=useRef<{key:string;payload:string}|null>(null);
  const {cart}=useStore(); const {user}=useAuth();
  const [addresses,setAddresses]=useState<CustomerAddress[]>([]),[addressId,setAddressId]=useState(0);
  const [note,setNote]=useState(""),[file,setFile]=useState<File|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[done,setDone]=useState<any>(null);
@@ -38,7 +44,12 @@ export function CheckoutPage(){
   if(items.some(x=>x.product.contentMode!=="verified"))throw new Error("این کالا هنوز در کاتالوگ تأییدشده فروشگاه ثبت نشده و امکان سفارش واقعی ندارد.");
   if(paymentMethod==="manual_receipt"&&!file)throw new Error("برای روش واریز بانکی، تصویر رسید را انتخاب کنید.");
   if(file&&(file.size>524288||!["image/jpeg","image/png","image/webp"].includes(file.type)))throw new Error("رسید باید تصویر JPG، PNG یا WebP و حداکثر ۵۱۲ کیلوبایت باشد.");
-  const result=await customerApi.createOrder({items:items.map(({product,displayUnitPrice,...line})=>line),address_id:addressId,shipping_method:shippingCode,note,payment_method:paymentMethod});
+  const orderPayload={items:items.map(({product,displayUnitPrice,...line})=>line),address_id:addressId,shipping_method:shippingCode,note,payment_method:paymentMethod};
+  // Reuse one Idempotency-Key while the payload is unchanged, so a retry after a failed
+  // receipt upload cannot create a second order. A changed cart gets a new key.
+  const payloadJson=JSON.stringify(orderPayload);
+  if(!checkoutAttempt.current||checkoutAttempt.current.payload!==payloadJson)checkoutAttempt.current={key:newIdempotencyKey(),payload:payloadJson};
+  const result=await customerApi.createOrder(orderPayload,checkoutAttempt.current.key);
   if(paymentMethod==="manual_receipt"&&file){
    const dataUrl=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(new Error("خواندن فایل رسید ناموفق بود."));reader.readAsDataURL(file);});
    await customerApi.uploadReceipt(result.order.id,{file_name:file.name,content_type:file.type,data_base64:dataUrl.split(",")[1]||""});
