@@ -391,6 +391,45 @@ jobs:
             assert.deepEqual(pageErrors, [], "Browser runtime raised a page error");
             console.log("Browser verified: HTML rendered, React replaced preload shell, JS/CSS loaded with correct MIME.");
 
+            // Verify the actual shop route, not only the homepage shell and API payload.
+            await page.goto("https://pc-faster-storefront-preview.mmqb2002-04f.workers.dev/#/products", {
+              waitUntil: "domcontentloaded",
+              timeout: 30000,
+            });
+            await page.waitForFunction(() => document.querySelectorAll("article.product-card").length > 0, {
+              timeout: 15000,
+            });
+            const shopDiagnostics = await page.evaluate(() => ({
+              title: document.querySelector("h1")?.innerText || "",
+              cards: Array.from(document.querySelectorAll("article.product-card")).map(card => ({
+                text: card.innerText.slice(0, 500),
+                image: card.querySelector("img")?.getAttribute("src") || "",
+                productLink: card.querySelector('a[href*="/product/"]')?.getAttribute("href") || "",
+              })),
+              emptyState: document.body.innerText.includes("محصولی با این فیلترها پیدا نشد"),
+            }));
+            assert.ok(shopDiagnostics.cards.length > 0, "Shop route rendered no product cards");
+            assert.ok(shopDiagnostics.cards.some(card => card.text.includes("کارت گرافیک") || card.text.includes("RTX")), "Shop route did not render a known Preview product");
+            assert.ok(shopDiagnostics.cards.some(card => /\d/.test(card.text) && card.text.includes("تومان")), "Shop product cards rendered no prices");
+            assert.ok(shopDiagnostics.cards.every(card => card.productLink), "A product card has no product detail link");
+            assert.ok(!shopDiagnostics.emptyState, "Shop route displayed its empty-catalog state");
+            const shopImages = await page.evaluate(async () => {
+              const images = Array.from(document.querySelectorAll("article.product-card img"));
+              for (const image of images) image.loading = "eager";
+              await Promise.all(images.map(image => new Promise(resolve => {
+                if (image.complete) return resolve();
+                const finish = () => resolve();
+                image.addEventListener("load", finish, { once: true });
+                image.addEventListener("error", finish, { once: true });
+                window.setTimeout(finish, 10000);
+              })));
+              return images.map(image => ({ src: image.getAttribute("src") || "", naturalWidth: image.naturalWidth }));
+            });
+            assert.ok(shopImages.length > 0, "Shop route rendered no product images");
+            assert.ok(shopImages.every(image => image.src && image.naturalWidth > 0), "One or more product card images failed to decode");
+            console.log("SHOP_ROUTE_DIAGNOSTICS", JSON.stringify({ ...shopDiagnostics, images: shopImages }));
+            await page.screenshot({ path: "/tmp/pc-faster-preview-shop.png", fullPage: true });
+
             // Use a clean browser context so late customer requests from the
             // previous storefront page cannot be mistaken for admin requests.
             const adminPage = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
