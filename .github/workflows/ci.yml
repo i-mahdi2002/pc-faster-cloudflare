@@ -405,6 +405,12 @@ jobs:
                 text: card.innerText.slice(0, 500),
                 image: card.querySelector("img")?.getAttribute("src") || "",
                 productLink: card.querySelector('a[href*="/product/"]')?.getAttribute("href") || "",
+                cartLabel: card.querySelector(".product-card-add-label")?.innerText || "",
+                cartLabelBeforeIcon: (() => {
+                  const label = card.querySelector(".product-card-add-label");
+                  const icon = card.querySelector("button.product-card-add svg");
+                  return !!label && !!icon && !!(label.compareDocumentPosition(icon) & Node.DOCUMENT_POSITION_FOLLOWING);
+                })(),
               })),
               emptyState: document.body.innerText.includes("محصولی با این فیلترها پیدا نشد"),
             }));
@@ -412,6 +418,8 @@ jobs:
             assert.ok(shopDiagnostics.cards.some(card => card.text.includes("کارت گرافیک") || card.text.includes("RTX")), "Shop route did not render a known Preview product");
             assert.ok(shopDiagnostics.cards.some(card => /\d/.test(card.text) && card.text.includes("تومان")), "Shop product cards rendered no prices");
             assert.ok(shopDiagnostics.cards.every(card => card.productLink), "A product card has no product detail link");
+            assert.ok(shopDiagnostics.cards.every(card => card.cartLabelBeforeIcon), "The add-to-cart label is not before the cart icon");
+            assert.ok(shopDiagnostics.cards.every(card => ["افزودن", "ناموجود"].includes(card.cartLabel)), "A product card has an unexpected add-to-cart label");
             assert.ok(!shopDiagnostics.emptyState, "Shop route displayed its empty-catalog state");
             const shopImages = await page.evaluate(async () => {
               const images = Array.from(document.querySelectorAll("article.product-card img"));
