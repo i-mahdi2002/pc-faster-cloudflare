@@ -295,7 +295,20 @@ async function categoryTree(env, includeInactive = false) {
   return roots;
 }
 
-async function productBySlug(env, slug) {
+// Demo catalog entries are visible only through the dedicated Preview storefront.
+// The Service Binding preserves the incoming storefront request URL, so Production
+// cannot opt into demo records by adding a query parameter or spoofing a header.
+const PREVIEW_STOREFRONT_HOST = "pc-faster-storefront-preview.mmqb2002-04f.workers.dev";
+
+function isPreviewStorefrontRequest(request) {
+  try {
+    return new URL(request.url).hostname.toLowerCase() === PREVIEW_STOREFRONT_HOST;
+  } catch {
+    return false;
+  }
+}
+
+async function productBySlug(env, slug, includePreviewDemo = false) {
   const row = await env.DB.prepare(
     "SELECT p.*,c.name AS category_name,c.slug AS category_slug,b.name AS brand_name,b.slug AS brand_slug," +
     "(SELECT COALESCE(SUM(i.quantity-i.reserved_quantity),0) FROM inventories i WHERE i.product_id=p.id) AS stock_quantity," +
@@ -303,12 +316,13 @@ async function productBySlug(env, slug) {
     "(SELECT json_group_array(json_object('id',v.id,'sku',v.sku,'name',v.name,'attributes',json(v.attributes_json),'price_delta_toman',v.price_delta_toman,'is_active',v.is_active,'stock_quantity',(SELECT COALESCE(SUM(i.quantity-i.reserved_quantity),0) FROM inventories i WHERE i.variant_id=v.id))) FROM product_variants v WHERE v.product_id=p.id AND v.is_active=1) AS variants_json," +
     "(SELECT json_group_array(json_object('label',a.name,'value',av.value)) FROM product_attribute_values pav JOIN attribute_values av ON av.id=pav.attribute_value_id JOIN attributes a ON a.id=av.attribute_id WHERE pav.product_id=p.id) AS specs_json," +
     "(SELECT json_group_array(json_object('code',w.code,'label',w.label,'months',w.months,'price_delta_toman',w.price_delta_toman)) FROM product_warranties w WHERE w.product_id=p.id AND w.is_active=1) AS warranties_json " +
-    "FROM products p LEFT JOIN categories c ON c.id=p.category_id LEFT JOIN brands b ON b.id=p.brand_id WHERE p.slug=? AND p.status='active' AND p.deleted_at IS NULL AND p.is_demo=0 LIMIT 1"
+    "FROM products p LEFT JOIN categories c ON c.id=p.category_id LEFT JOIN brands b ON b.id=p.brand_id WHERE p.slug=? AND p.status='active' AND p.deleted_at IS NULL " +
+    (includePreviewDemo ? "" : "AND p.is_demo=0 ") + "LIMIT 1"
   ).bind(slug).first();
   return row ? normalizeProduct(row) : null;
 }
 
-async function publicProducts(url, env) {
+async function publicProducts(url, env, includePreviewDemo = false) {
   const page = Math.max(1, Number(url.searchParams.get("page") || 1));
   const perPage = Math.min(60, Math.max(1, Number(url.searchParams.get("per_page") || 24)));
   const q = (url.searchParams.get("q") || "").trim();
@@ -318,7 +332,10 @@ async function publicProducts(url, env) {
   const max = url.searchParams.get("max_price");
   const stock = url.searchParams.get("in_stock");
   const sale = url.searchParams.get("on_sale");
-  const where = ["p.status='active'", "p.deleted_at IS NULL", "p.is_demo=0", "c.is_active=1"];
+  const where = ["p.status='active'", "p.deleted_at IS NULL", "c.is_active=1"];
+  // Keep sample rows out of Production by default; only the Preview storefront
+  // passes includePreviewDemo after the exact hostname check above.
+  if (!includePreviewDemo) where.push("p.is_demo=0");
   const values = [];
   if (q) { where.push("(p.name LIKE ? OR p.model LIKE ? OR p.sku LIKE ? OR p.short_description LIKE ?)"); values.push("%"+q+"%","%"+q+"%","%"+q+"%","%"+q+"%"); }
   if (category) { where.push("(c.slug=? OR c.parent_id IN (SELECT id FROM categories WHERE slug=?))"); values.push(category,category); }
@@ -1353,9 +1370,13 @@ async function handle(request, env, ctx) {
       return json({settings:(settings.results||[]).map(x=>({key:x.key,value:parseJson(x.value_json,null)})),banners:banners.results||[],pages:pages.results||[],navigation:navigation.results||[],shipping_methods:shipping.results||[]});
     }
 
-    if (request.method === "GET" && url.pathname === "/api/v1/products") return json(await publicProducts(url,env));
+    if (request.method === "GET" && url.pathname === "/api/v1/products") {
+      const includePreviewDemo = isPreviewStorefrontRequest(request);
+      return json(await publicProducts(url,env,includePreviewDemo));
+    }
     if (request.method === "GET" && url.pathname.startsWith("/api/v1/products/")) {
-      const product=await productBySlug(env,decodeURIComponent(url.pathname.slice("/api/v1/products/".length)));
+      const includePreviewDemo = isPreviewStorefrontRequest(request);
+      const product=await productBySlug(env,decodeURIComponent(url.pathname.slice("/api/v1/products/".length)),includePreviewDemo);
       return product?json(product):json({message:"محصول پیدا نشد."},404);
     }
     const path=url.pathname.replace("/api/v1","");
