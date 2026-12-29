@@ -9,6 +9,7 @@ import {
 import {
   adminApi, ApiError, type BackendUser, type CategoryRecord, type Paginated, type ProductRecord,
 } from "@/lib/api/client";
+import { PasswordChangeForm } from "@/components/ui/PasswordChangeForm";
 import "./admin.css";
 
 type Section = "overview" | "products" | "categories" | "settings" | "orders" | "inventory" | "customers" | "reviews" | "discounts" | "content" | "analytics" | "admins";
@@ -222,7 +223,7 @@ function AdminWorkspace({ user, onLogout }: { user: BackendUser; onLogout: () =>
         {section === "overview" && <OverviewSection catalogAccess={catalogAccess} products={products} productTotal={productTotal} categories={categories} loading={productsLoading || categoriesLoading} productError={productError} categoryError={categoryError} onProducts={() => navigate("products")} onCategories={() => navigate("categories")} onRefresh={() => { if (catalogAccess) { void loadProducts("", 1); void loadCategories(); } }}/ >}
         {section === "products" && (catalogAccess ? <ProductsSection products={products} categories={flatCategories.map(row => row.item)} total={productTotal} page={productPage} lastPage={productLastPage} loading={productsLoading} error={productError} query={query} onPage={setProductPage} onEdit={setProductEditor} onArchive={product => void archiveProduct(product)} onRefresh={() => void loadProducts(productQuery, productPage)}/> : <NoAccess/>) }
         {section === "categories" && (catalogAccess ? <CategoriesSection flat={flatCategories} loading={categoriesLoading} error={categoryError} query={categoryQuery} onQuery={setCategoryQuery} onEdit={setCategoryEditor} onDelete={category => void deleteCategory(category)} onRefresh={() => void loadCategories()}/> : <NoAccess/>) }
-        {section === "settings" && (settingsAccess ? <SettingsSection preferences={preferences} globalPreferences={globalPreferences} scope={preferenceScope} loading={preferencesLoading} saving={savingPreferences} error={preferencesError} onScope={setPreferenceScope} onChange={updatePreference} onSave={() => void savePrefs()}/> : <NoAccess/>) }
+        {section === "settings" && (settingsAccess ? <><SettingsSection preferences={preferences} globalPreferences={globalPreferences} scope={preferenceScope} loading={preferencesLoading} saving={savingPreferences} error={preferencesError} onScope={setPreferenceScope} onChange={updatePreference} onSave={() => void savePrefs()}/><PasswordChangeForm variant="admin"/></> : <NoAccess/>) }
         {!supportedSection && <UnavailableSection title={activeTitle} description={unavailableText}/>}
 
         <footer className="admin-footer"><span>© PC FASTER · پنل مدیریت</span><span><ShieldCheck size={14}/> احراز هویت نشست‌محور · مجوز سمت سرور</span><button onClick={() => showNotice("info", "PC FASTER Admin · API v1")}>API v1</button></footer>
